@@ -630,18 +630,35 @@ export async function convertBulletedListItem(
 	
 	const indentLevel = context.indentLevel || 0;
 	const indent = '    '.repeat(indentLevel); // 4 spaces per indent level
-	let markdown = indent + '- ' + convertRichText(block.bulleted_list_item.rich_text, context);
-	
-	// Process children if they exist
-	const childrenMarkdown = await processChildrenToMarkdown(
+
+	// A bullet with a quote as a direct child is a text paragraph followed by
+	// a separate blockquote, rather than a nested list item.
+	const children = await processBlockChildren({
 		block,
-		context,
-		indentLevel + 1,
-		'bulleted list item'
-	);
-	
-	if (childrenMarkdown) {
-		markdown += '\n' + childrenMarkdown;
+		client: context.client,
+		ctx: context.ctx,
+		blocksCache: context.blocksCache,
+		processor: async (childBlocks) => {
+			const hasQuoteChild = childBlocks.some(child => child.type === 'quote');
+			const childContext = hasQuoteChild
+				? context
+				: { ...context, indentLevel: indentLevel + 1 };
+			return {
+				hasQuoteChild,
+				markdown: await convertBlocksToMarkdown(childBlocks, childContext),
+			};
+		},
+		errorContext: 'bulleted list item',
+	});
+
+	const hasQuoteChild = children?.hasQuoteChild ?? false;
+	let markdown = indent
+		+ (hasQuoteChild ? '' : '- ')
+		+ convertRichText(block.bulleted_list_item.rich_text, context);
+
+	if (children?.markdown) {
+		// Separate the plain text paragraph from the quote with a blank line.
+		markdown += (hasQuoteChild ? '\n\n' : '\n') + children.markdown;
 	}
 	
 	return markdown;
