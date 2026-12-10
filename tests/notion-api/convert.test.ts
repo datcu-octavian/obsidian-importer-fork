@@ -305,7 +305,7 @@ test('renders a numbered item with a quote child as a text paragraph followed by
 				{
 					type: 'text',
 					plain_text: 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\nto mind, not through the written or spoken word. ',
-					text: { content: 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\\nto mind, not through the written or spoken word. ' },
+					text: { content: 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\nto mind, not through the written or spoken word. ' },
 					annotations: { bold: false, italic: false, strikethrough: false, underline: false, code: false, color: 'default' },
 				},
 				{
@@ -338,7 +338,7 @@ test('renders a numbered item with a quote child as a text paragraph followed by
 			'numbered-item-with-quote': { results: [quote], has_more: false, next_cursor: null },
 		},
 	};
-	const expected = 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\\nto mind, not through the written or spoken word. **That’s because misinterpretation occurs very often.**\\n> Japanese sword makers and appraisers have traditionally talked about the aura-enshrouded “soul” of a blade in only the vaguest, most mystical terms. Nowadays, however, younger sword makers have studied and become quite clinical about the exact furnace temperatures, metal/chemical admixtures, and moment when the “nature”—the flexibility, rigidity, hardness, etc.—or “soul” of the blade is actually created. (18)';
+	const expected = 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\nto mind, not through the written or spoken word. **That’s because misinterpretation occurs very often.**\\n> Japanese sword makers and appraisers have traditionally talked about the aura-enshrouded “soul” of a blade in only the vaguest, most mystical terms. Nowadays, however, younger sword makers have studied and become quite clinical about the exact furnace temperatures, metal/chemical admixtures, and moment when the “nature”—the flexibility, rigidity, hardness, etc.—or “soul” of the blade is actually created. (18)';
 
 	assert.equal(
 		await convertBlocksToMarkdown(page.blocks[page.pageId].results as never, context(page)),
