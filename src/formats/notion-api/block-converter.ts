@@ -159,7 +159,7 @@ function shouldAddSpacingBetweenBlocks(
 		// Block types that require spacing AFTER them
 		const requiresSpacingAfter = ['callout', 'quote'];
 		
-		// 1. blockquote/callout/toggle/quote: require spacing after
+		// 1. Callout/quote blocks require spacing after
 		if (requiresSpacingAfter.includes(currentType)) {
 			return true;
 		}
