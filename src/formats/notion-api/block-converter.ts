@@ -165,6 +165,13 @@ function shouldAddSpacingBetweenBlocks(
 	const listTypes = ['bulleted_list_item', 'numbered_list_item', 'to_do'];
 	const currentIsList = listTypes.includes(currentType);
 	const nextIsList = listTypes.includes(nextType);
+	const headingTypes = ['heading_1', 'heading_2', 'heading_3', 'heading_4'];
+
+	// Keep a divider directly below a heading: a blank line is unnecessary
+	// between an ATX heading and a thematic break.
+	if (headingTypes.includes(currentType) && nextType === 'divider') {
+		return false;
+	}
 	
 	// Within lists (indentLevel > 0): No spacing to keep list items compact
 	// Exception: Some block types need spacing even within lists (Markdown syntax requirement)
