@@ -23,8 +23,8 @@ console.log(answer);
 
 ---
 
-> [!note]+ More detail
-> Hidden until opened.
+# More detail
+Hidden until opened.
 
 $$
 E = mc^2

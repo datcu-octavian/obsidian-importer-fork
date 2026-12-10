@@ -98,45 +98,6 @@ function isEmptyParagraph(block: BlockObjectResponse | null | undefined): boolea
 }
 
 /**
- * Convert a toggle block to Obsidian foldable callout
- * 
- * @param title - The title text for the callout
- * @param block - The parent block (must have children)
- * @param context - Block conversion context
- * @param errorContext - Context string for error messages
- * @returns Markdown string in callout format
- */
-async function convertToFoldableCallout(
-	title: string,
-	block: BlockObjectResponse,
-	context: BlockConversionContext,
-	errorContext: BlockContext
-): Promise<string> {
-	// Default to expanded (+) state
-	const foldState = '+';
-	
-	// Create Obsidian foldable callout
-	// Using 'note' type as default
-	let markdown = `> [!note]${foldState} ${title}\n`;
-	
-	// Process children if they exist
-	const childrenMarkdown = await processChildrenToMarkdown(
-		block,
-		context,
-		0, // Don't pass indentLevel to callout children, '> ' prefix is sufficient
-		errorContext
-	);
-	
-	if (childrenMarkdown) {
-		// Indent children content with '> ' for callout
-		const indentedChildren = childrenMarkdown.split('\n').map(line => `> ${line}`).join('\n');
-		markdown += indentedChildren;
-	}
-	
-	return markdown;
-}
-
-/**
  * Determine if spacing (empty line) should be added between two blocks
  * 
  * Two modes:
@@ -165,12 +126,19 @@ function shouldAddSpacingBetweenBlocks(
 	const listTypes = ['bulleted_list_item', 'numbered_list_item', 'to_do'];
 	const currentIsList = listTypes.includes(currentType);
 	const nextIsList = listTypes.includes(nextType);
+	const headingTypes = ['heading_1', 'heading_2', 'heading_3', 'heading_4', 'toggle'];
+
+	// Keep a divider directly below a heading: a blank line is unnecessary
+	// between an ATX heading and a thematic break.
+	if (headingTypes.includes(currentType) && nextType === 'divider') {
+		return false;
+	}
 	
 	// Within lists (indentLevel > 0): No spacing to keep list items compact
 	// Exception: Some block types need spacing even within lists (Markdown syntax requirement)
 	if (indentLevel > 0) {
 		// Block types that require spacing after them, even in lists
-		const requiresSpacingAfter = ['callout', 'toggle', 'quote', 'table'];
+		const requiresSpacingAfter = ['callout', 'quote', 'table'];
 		
 		if (requiresSpacingAfter.includes(currentType)) {
 			return true;
@@ -189,9 +157,9 @@ function shouldAddSpacingBetweenBlocks(
 		// === Single Line Breaks Mode: Only add spacing when required ===
 		
 		// Block types that require spacing AFTER them
-		const requiresSpacingAfter = ['callout', 'toggle', 'quote'];
+		const requiresSpacingAfter = ['callout', 'quote'];
 		
-		// 1. blockquote/callout/toggle/quote: require spacing after
+		// 1. Callout/quote blocks require spacing after
 		if (requiresSpacingAfter.includes(currentType)) {
 			return true;
 		}
@@ -869,8 +837,8 @@ export async function convertSyncedBlock(
 	}
 }
 /**
- * Convert a Notion toggle block to Obsidian foldable callout
- * Uses + for expanded state (foldable) and - for collapsed state (expandable)
+ * Convert a Notion toggle block to a plain level-one heading.
+ * Its child blocks remain ordinary Markdown content directly below the heading.
  */
 export async function convertToggle(
 	block: BlockObjectResponse,
@@ -878,13 +846,17 @@ export async function convertToggle(
 ): Promise<string> {
 	if (block.type !== 'toggle') return '';
 	
-	const toggleData = block.toggle;
+	const headingText = block.toggle.rich_text.map(item => item.plain_text).join('');
+	const indent = '    '.repeat(context.indentLevel || 0);
+	const heading = indent + '# ' + headingText;
+	const childrenMarkdown = await processChildrenToMarkdown(
+		block,
+		context,
+		undefined,
+		'toggle block'
+	);
 	
-	// Get toggle text
-	const text = convertRichText(toggleData.rich_text, context);
-	
-	// Convert to foldable callout using shared helper
-	return await convertToFoldableCallout(text, block, context, 'toggle block');
+	return childrenMarkdown ? heading + '\n' + childrenMarkdown : heading;
 }
 
 /**
@@ -1313,40 +1285,32 @@ export function convertRichText(richTextArray: RichTextItemResponse[], context?:
 			text = `$${(rt.equation?.expression || '').trim()}$`;
 		}
 		
-		// Apply annotations (inline styles)
-		if (rt.annotations && type !== 'equation') {
-			// Bold
-			if (rt.annotations.bold) {
-				text = `**${text}**`;
-			}
-			// Italic
-			if (rt.annotations.italic) {
-				text = `*${text}*`;
-			}
-			// Code
-			if (rt.annotations.code) {
-				text = `\`${text}\``;
-			}
-			// Strikethrough
-			if (rt.annotations.strikethrough) {
-				text = `~~${text}~~`;
-			}
-			// Underline - Obsidian doesn't support underline in standard markdown, use <u> tag
-			if (rt.annotations.underline) {
-				text = `<u>${text}</u>`;
-			}
-			// Highlight - use Obsidian highlight syntax
+		// Keep boundary whitespace outside Markdown delimiters. Notion can include
+		// spaces at the start or end of an annotated rich-text fragment; wrapping
+		// those spaces makes Markdown emphasis render inconsistently.
+		const leadingWhitespace = text.match(/^\s*/)?.[0] ?? '';
+		const afterLeadingWhitespace = text.slice(leadingWhitespace.length);
+		const trailingWhitespace = afterLeadingWhitespace.match(/\s*$/)?.[0] ?? '';
+		let formattedText = afterLeadingWhitespace.slice(0, afterLeadingWhitespace.length - trailingWhitespace.length);
+
+		// Apply annotations (inline styles) to the text only, not its boundary spaces.
+		if (rt.annotations && type !== 'equation' && formattedText.length > 0) {
+			if (rt.annotations.bold) formattedText = '**' + formattedText + '**';
+			if (rt.annotations.italic) formattedText = '*' + formattedText + '*';
+			if (rt.annotations.code) formattedText = '`' + formattedText + '`';
+			if (rt.annotations.strikethrough) formattedText = '~~' + formattedText + '~~';
+			if (rt.annotations.underline) formattedText = '<u>' + formattedText + '</u>';
 			if (rt.annotations.color && rt.annotations.color.includes('background')) {
-				text = `==${text}==`;
+				formattedText = '==' + formattedText + '==';
 			}
 		}
-		
-		// Handle links (external href)
-		if (rt.href && type !== 'mention') {
-			text = `[${text}](${rt.href})`;
+
+		// Handle links (external href), keeping boundary whitespace outside the link.
+		if (rt.href && type !== 'mention' && formattedText.length > 0) {
+			formattedText = '[' + formattedText + '](' + rt.href + ')';
 		}
-		
-		return text;
+
+		return leadingWhitespace + formattedText + trailingWhitespace;
 	}).join('');
 }
 

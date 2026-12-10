@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import * as nodeFs from 'node:fs';
 import * as nodePath from 'node:path';
 
-import { convertBlocksToMarkdown, convertHeading, convertSyncedBlock } from '../../src/formats/notion-api/block-converter';
+import { convertBlocksToMarkdown, convertHeading, convertRichText, convertSyncedBlock } from '../../src/formats/notion-api/block-converter';
 import type { BlockConversionContext } from '../../src/formats/notion-api/types';
 import { expectedFor, expectFile, fixtures } from '../helpers';
 
@@ -122,6 +122,142 @@ test('ends a toggle heading\'s list before the block that follows its section', 
 	assert.match(tight, /^# Tasks\nThings to do this week\.\n- Write the report\n- Send it\n\nA paragraph after the section\.\n# Outer section\n/);
 });
 
+
+test('keeps dividers directly below headings without a blank line', async () => {
+	const fixture = pages[0];
+	const page = JSON.parse(nodeFs.readFileSync(fixture.path, 'utf8')) as PageFixture;
+	const blocks = [
+		{
+			object: 'block',
+			id: 'heading',
+			type: 'heading_1',
+			has_children: false,
+			heading_1: { rich_text: [{ type: 'text', plain_text: 'Comments & Connections:', text: { content: 'Comments & Connections:' } }] },
+		},
+		{
+			object: 'block',
+			id: 'divider',
+			type: 'divider',
+			has_children: false,
+			divider: {},
+		},
+	];
+
+	assert.equal(
+		await convertBlocksToMarkdown(blocks as never, context(page)),
+		'# Comments & Connections:\n---',
+	);
+	assert.equal(
+		await convertBlocksToMarkdown(blocks as never, context(page, { singleLineBreaks: true })),
+		'# Comments & Connections:\n---',
+	);
+});
+
+test('converts Notion toggles to plain H1 headings and keeps their children inline', async () => {
+	const toggle = {
+		object: 'block',
+		id: 'toggle-parent',
+		type: 'toggle',
+		has_children: true,
+		toggle: {
+			rich_text: [{
+				type: 'text',
+				plain_text: 'Parent toggle',
+				text: { content: 'Parent toggle' },
+				annotations: { bold: true },
+			}],
+		},
+	};
+	const paragraph = {
+		object: 'block',
+		id: 'toggle-paragraph',
+		type: 'paragraph',
+		has_children: false,
+		paragraph: { rich_text: [{ type: 'text', plain_text: 'Content inside toggle', text: { content: 'Content inside toggle' } }] },
+	};
+	const nestedToggle = {
+		object: 'block',
+		id: 'toggle-nested',
+		type: 'toggle',
+		has_children: true,
+		toggle: {
+			rich_text: [{
+				type: 'text',
+				plain_text: 'Nested toggle',
+				text: { content: 'Nested toggle' },
+				annotations: { italic: true },
+			}],
+		},
+	};
+	const nestedParagraph = {
+		object: 'block',
+		id: 'toggle-nested-paragraph',
+		type: 'paragraph',
+		has_children: false,
+		paragraph: { rich_text: [{ type: 'text', plain_text: 'Nested content', text: { content: 'Nested content' } }] },
+	};
+	const page: PageFixture = {
+		pageId: 'toggle-page',
+		blocks: {
+			'toggle-page': { results: [toggle], has_more: false, next_cursor: null },
+			'toggle-parent': { results: [paragraph, nestedToggle], has_more: false, next_cursor: null },
+			'toggle-nested': { results: [nestedParagraph], has_more: false, next_cursor: null },
+		},
+	};
+
+	const markdown = await convertBlocksToMarkdown(
+		page.blocks[page.pageId].results as never,
+		context(page),
+	);
+	assert.equal(
+		markdown,
+		'# Parent toggle\nContent inside toggle\n\n# Nested toggle\nNested content',
+	);
+	assert.ok(!markdown.includes('> [!note]'), 'toggles should not be imported as callouts');
+
+	const tight = await convertBlocksToMarkdown(
+		page.blocks[page.pageId].results as never,
+		context(page, { singleLineBreaks: true }),
+	);
+	assert.equal(
+		tight,
+		'# Parent toggle\nContent inside toggle\n# Nested toggle\nNested content',
+	);
+});
+
+test('keeps boundary whitespace outside rich-text formatting', () => {
+	const richText = (plain_text: string, annotations: Record<string, unknown>) => ({
+		type: 'text',
+		plain_text,
+		text: { content: plain_text },
+		annotations: {
+			bold: false, italic: false, strikethrough: false, underline: false, code: false,
+			color: 'default', ...annotations,
+		},
+	});
+
+	assert.equal(convertRichText([
+		richText('characteristics ', { italic: true }),
+		richText('as a rule. ', { bold: true }),
+		richText('any ', { italic: true }),
+		richText('tool', {}),
+	] as never), '*characteristics* **as a rule.** *any* tool');
+
+	assert.equal(convertRichText([
+		richText('  ', { bold: true, italic: true }),
+		richText('linked text ', { bold: true }),
+	] as never), '  **linked text** ');
+
+	assert.equal(convertRichText([
+		richText('Etymology', { bold: true, underline: true }),
+		richText(' ', { bold: true }),
+		richText('= a- (not) + daman (not to tame) → “that which is untameable”', {}),
+	] as never), '<u>**Etymology**</u> = a- (not) + daman (not to tame) → “that which is untameable”');
+
+	assert.equal(convertRichText([
+		{ ...richText(' linked text ', { italic: true }), href: 'https://example.com' },
+	] as never), ' [*linked text*](https://example.com) ');
+});
 
 test('all Notion API heading levels become plain H1 headings', () => {
 	const block = {
