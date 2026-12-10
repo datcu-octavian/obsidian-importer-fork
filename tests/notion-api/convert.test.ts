@@ -225,6 +225,155 @@ test('converts Notion toggles to plain H1 headings and keeps their children inli
 	);
 });
 
+test('renders a bullet with a quote child as a text paragraph followed by a blockquote', async () => {
+	const bullet = {
+		object: 'block',
+		id: 'bullet-with-quote',
+		type: 'bulleted_list_item',
+		has_children: true,
+		bulleted_list_item: {
+			rich_text: [
+				{ type: 'text', plain_text: 'Excellent explanation of bhava: ', text: { content: 'Excellent explanation of bhava: ' }, annotations: { bold: false, italic: false, strikethrough: false, underline: false, code: false, color: 'default' } },
+				{ type: 'text', plain_text: 'desire → world becomes defined by this desire → consumer of ice-cream → producer of resources to bring that ice-cream to your sense.', text: { content: 'desire → world becomes defined by this desire → consumer of ice-cream → producer of resources to bring that ice-cream to your sense.' }, annotations: { bold: true, italic: false, strikethrough: false, underline: false, code: false, color: 'default' } },
+			],
+		},
+	};
+	const quote = {
+		object: 'block',
+		id: 'quote-inside-bullet',
+		type: 'quote',
+		has_children: false,
+		quote: {
+			rich_text: [
+				{ type: 'text', plain_text: '"', text: { content: '"' }, annotations: { bold: false, italic: false, strikethrough: false, underline: false, code: false, color: 'default' } },
+				{ type: 'text', plain_text: 'Small-scale becomings fuel the process on both scales.', text: { content: 'Small-scale becomings fuel the process on both scales.' }, annotations: { bold: true, italic: false, strikethrough: false, underline: false, code: false, color: 'default' } },
+				{ type: 'text', plain_text: ' They begin to move out of your imagination into the world when you fasten on a desire to the point of acting on it. Say that you have a desire for chocolate ice cream. Your world then becomes defined by the desire: It consists of anything that either helps you obtain the ice cream or gets in the way. Anything or any people irrelevant to the desire fall into the background of your world at that time." (Thanissaro, 2018, p. 9)', text: { content: ' They begin to move out of your imagination into the world when you fasten on a desire to the point of acting on it. Say that you have a desire for chocolate ice cream. Your world then becomes defined by the desire: It consists of anything that either helps you obtain the ice cream or gets in the way. Anything or any people irrelevant to the desire fall into the background of your world at that time." (Thanissaro, 2018, p. 9)' }, annotations: { bold: false, italic: false, strikethrough: false, underline: false, code: false, color: 'default' } },
+			],
+		},
+	};
+	const page: PageFixture = {
+		pageId: 'bullet-quote-page',
+		blocks: {
+			'bullet-quote-page': { results: [bullet], has_more: false, next_cursor: null },
+			'bullet-with-quote': { results: [quote], has_more: false, next_cursor: null },
+		},
+	};
+	const expected = 'Excellent explanation of bhava: **desire → world becomes defined by this desire → consumer of ice-cream → producer of resources to bring that ice-cream to your sense.**\n\n> "**Small-scale becomings fuel the process on both scales.** They begin to move out of your imagination into the world when you fasten on a desire to the point of acting on it. Say that you have a desire for chocolate ice cream. Your world then becomes defined by the desire: It consists of anything that either helps you obtain the ice cream or gets in the way. Anything or any people irrelevant to the desire fall into the background of your world at that time." (Thanissaro, 2018, p. 9)';
+
+	assert.equal(
+		await convertBlocksToMarkdown(page.blocks[page.pageId].results as never, context(page)),
+		expected,
+	);
+	assert.equal(
+		await convertBlocksToMarkdown(page.blocks[page.pageId].results as never, context(page, { singleLineBreaks: true })),
+		expected,
+	);
+
+	const ordinaryBullet = {
+		...bullet,
+		id: 'ordinary-bullet',
+		bulleted_list_item: { rich_text: [{ type: 'text', plain_text: 'Ordinary bullet', text: { content: 'Ordinary bullet' } }] },
+	};
+	const nestedParagraph = {
+		object: 'block',
+		id: 'nested-paragraph',
+		type: 'paragraph',
+		has_children: false,
+		paragraph: { rich_text: [{ type: 'text', plain_text: 'Nested paragraph', text: { content: 'Nested paragraph' } }] },
+	};
+	const ordinaryPage: PageFixture = {
+		pageId: 'ordinary-bullet-page',
+		blocks: {
+			'ordinary-bullet-page': { results: [ordinaryBullet], has_more: false, next_cursor: null },
+			'ordinary-bullet': { results: [nestedParagraph], has_more: false, next_cursor: null },
+		},
+	};
+	assert.equal(
+		await convertBlocksToMarkdown(ordinaryPage.blocks[ordinaryPage.pageId].results as never, context(ordinaryPage)),
+		'- Ordinary bullet\n    Nested paragraph',
+	);
+});
+
+test('renders a numbered item with a quote child as a text paragraph followed by a blockquote', async () => {
+	const numberedItem = {
+		object: 'block',
+		id: 'numbered-item-with-quote',
+		type: 'numbered_list_item',
+		has_children: true,
+		numbered_list_item: {
+			rich_text: [
+				{
+					type: 'text',
+					plain_text: 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\nto mind, not through the written or spoken word. ',
+					text: { content: 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\nto mind, not through the written or spoken word. ' },
+					annotations: { bold: false, italic: false, strikethrough: false, underline: false, code: false, color: 'default' },
+				},
+				{
+					type: 'text',
+					plain_text: 'That’s because misinterpretation occurs very often.',
+					text: { content: 'That’s because misinterpretation occurs very often.' },
+					annotations: { bold: true, italic: false, strikethrough: false, underline: false, code: false, color: 'default' },
+				},
+			],
+		},
+	};
+	const quote = {
+		object: 'block',
+		id: 'quote-inside-numbered-item',
+		type: 'quote',
+		has_children: false,
+		quote: {
+			rich_text: [{
+				type: 'text',
+				plain_text: 'Japanese sword makers and appraisers have traditionally talked about the aura-enshrouded “soul” of a blade in only the vaguest, most mystical terms. Nowadays, however, younger sword makers have studied and become quite clinical about the exact furnace temperatures, metal/chemical admixtures, and moment when the “nature”—the flexibility, rigidity, hardness, etc.—or “soul” of the blade is actually created. (18)',
+				text: { content: 'Japanese sword makers and appraisers have traditionally talked about the aura-enshrouded “soul” of a blade in only the vaguest, most mystical terms. Nowadays, however, younger sword makers have studied and become quite clinical about the exact furnace temperatures, metal/chemical admixtures, and moment when the “nature”—the flexibility, rigidity, hardness, etc.—or “soul” of the blade is actually created. (18)' },
+				annotations: { bold: false, italic: false, strikethrough: false, underline: false, code: false, color: 'default' },
+			}],
+		},
+	};
+	const page: PageFixture = {
+		pageId: 'numbered-quote-page',
+		blocks: {
+			'numbered-quote-page': { results: [numberedItem], has_more: false, next_cursor: null },
+			'numbered-item-with-quote': { results: [quote], has_more: false, next_cursor: null },
+		},
+	};
+	const expected = 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\nto mind, not through the written or spoken word. **That’s because misinterpretation occurs very often.**\n> Japanese sword makers and appraisers have traditionally talked about the aura-enshrouded “soul” of a blade in only the vaguest, most mystical terms. Nowadays, however, younger sword makers have studied and become quite clinical about the exact furnace temperatures, metal/chemical admixtures, and moment when the “nature”—the flexibility, rigidity, hardness, etc.—or “soul” of the blade is actually created. (18)';
+
+	assert.equal(
+		await convertBlocksToMarkdown(page.blocks[page.pageId].results as never, context(page)),
+		expected,
+	);
+	assert.equal(
+		await convertBlocksToMarkdown(page.blocks[page.pageId].results as never, context(page, { singleLineBreaks: true })),
+		expected,
+	);
+
+	const ordinaryItem = {
+		...numberedItem,
+		id: 'ordinary-numbered-item',
+		numbered_list_item: { rich_text: [{ type: 'text', plain_text: 'Ordinary numbered item', text: { content: 'Ordinary numbered item' } }] },
+	};
+	const nestedParagraph = {
+		object: 'block',
+		id: 'nested-numbered-paragraph',
+		type: 'paragraph',
+		has_children: false,
+		paragraph: { rich_text: [{ type: 'text', plain_text: 'Nested paragraph', text: { content: 'Nested paragraph' } }] },
+	};
+	const ordinaryPage: PageFixture = {
+		pageId: 'ordinary-numbered-page',
+		blocks: {
+			'ordinary-numbered-page': { results: [ordinaryItem], has_more: false, next_cursor: null },
+			'ordinary-numbered-item': { results: [nestedParagraph], has_more: false, next_cursor: null },
+		},
+	};
+	assert.equal(
+		await convertBlocksToMarkdown(ordinaryPage.blocks[ordinaryPage.pageId].results as never, context(ordinaryPage)),
+		'1. Ordinary numbered item\n    Nested paragraph',
+	);
+});
+
 test('keeps boundary whitespace outside rich-text formatting', () => {
 	const richText = (plain_text: string, annotations: Record<string, unknown>) => ({
 		type: 'text',
@@ -252,7 +401,11 @@ test('keeps boundary whitespace outside rich-text formatting', () => {
 		richText('Etymology', { bold: true, underline: true }),
 		richText(' ', { bold: true }),
 		richText('= a- (not) + daman (not to tame) → “that which is untameable”', {}),
-	] as never), '<u>**Etymology**</u> = a- (not) + daman (not to tame) → “that which is untameable”');
+	] as never), '**Etymology** = a- (not) + daman (not to tame) → “that which is untameable”');
+
+	assert.equal(convertRichText([
+		richText('Underlined only', { underline: true }),
+	] as never), 'Underlined only');
 
 	assert.equal(convertRichText([
 		{ ...richText(' linked text ', { italic: true }), href: 'https://example.com' },
@@ -368,4 +521,37 @@ test('uses the original block for a synced copy', async () => {
 	} as unknown as BlockConversionContext;
 
 	assert.equal(await convertSyncedBlock(copy as never, syncedContext), 'Original content');
+});
+
+test('renders a numbered item followed by a sibling quote as a text paragraph and blockquote', async () => {
+	const numberedItem = {
+		object: 'block',
+		id: 'numbered-item-before-sibling-quote',
+		type: 'numbered_list_item',
+		has_children: false,
+		numbered_list_item: {
+			rich_text: [
+				{ type: 'text', plain_text: 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\\nto mind, not through the written or spoken word. ', text: { content: 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\\nto mind, not through the written or spoken word. ' }, annotations: { bold: false } },
+				{ type: 'text', plain_text: 'That’s because misinterpretation occurs very often.', text: { content: 'That’s because misinterpretation occurs very often.' }, annotations: { bold: true } },
+			],
+		},
+	};
+	const quote = {
+		object: 'block',
+		id: 'sibling-quote-after-numbered-item',
+		type: 'quote',
+		has_children: false,
+		quote: {
+			rich_text: [{ type: 'text', plain_text: 'Japanese sword makers and appraisers have traditionally talked about the aura-enshrouded “soul” of a blade.', text: { content: 'Japanese sword makers and appraisers have traditionally talked about the aura-enshrouded “soul” of a blade.' } }],
+		},
+	};
+	const page: PageFixture = {
+		pageId: 'numbered-sibling-quote-page',
+		blocks: {
+			'numbered-sibling-quote-page': { results: [numberedItem, quote], has_more: false, next_cursor: null },
+		},
+	};
+	const expected = 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\\nto mind, not through the written or spoken word. **That’s because misinterpretation occurs very often.**\\n> Japanese sword makers and appraisers have traditionally talked about the aura-enshrouded “soul” of a blade.';
+	assert.equal(await convertBlocksToMarkdown(page.blocks[page.pageId].results as never, context(page)), expected);
+	assert.equal(await convertBlocksToMarkdown(page.blocks[page.pageId].results as never, context(page, { singleLineBreaks: true })), expected);
 });

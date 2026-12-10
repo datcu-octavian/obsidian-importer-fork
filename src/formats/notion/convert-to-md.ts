@@ -86,6 +86,7 @@ export function convertHtmlToMarkdown(info: NotionResolverInfo, text: string, on
 	unwrapNotionListWrappers(body);
 	fixNotionLists(body, 'ul');
 	fixNotionLists(body, 'ol');
+	unwrapNumberedListItemsBeforeQuotes(body);
 	fixMermaidCodeblock(body);
 
 	addCheckboxes(body);
@@ -679,6 +680,66 @@ function fixNotionLists(body: HTMLElement, tagName: 'ul' | 'ol') {
 
 		htmlLists[0].replaceWith(joinedList);
 		htmlLists.slice(1).forEach(htmlList => htmlList.remove());
+	}
+}
+
+/**
+ * Notion exports numbered items and following quotes as separate sibling
+ * blocks. When an ordered-list item is immediately followed by a blockquote,
+ * convert the final list item to a paragraph so it is not numbered.
+ */
+function isOnlyBlockquoteContainer(element: Element): boolean {
+	if (element.tagName === 'BLOCKQUOTE') return true;
+	const children = Array.from(element.children);
+	return children.length === 1 && isOnlyBlockquoteContainer(children[0]);
+}
+
+function isImmediatelyFollowedByQuote(list: HTMLElement, body: HTMLElement): boolean {
+	let current: Element = list;
+	while (current !== body) {
+		const next = current.nextElementSibling;
+		if (next) return isOnlyBlockquoteContainer(next);
+		if (!current.parentElement) return false;
+		current = current.parentElement;
+	}
+	return false;
+}
+
+function unwrapNumberedListItemsBeforeQuotes(body: HTMLElement) {
+	for (const list of body.findAll('ol')) {
+		// Notion may wrap each exported block in one or more divs, so look
+		// beyond those wrappers while ensuring the next block is a quote.
+		if (!isImmediatelyFollowedByQuote(list, body)) continue;
+
+		const items = Array.from(list.children).filter(child => child.tagName === 'LI') as HTMLElement[];
+		const lastItem = items[items.length - 1];
+		if (!lastItem || lastItem.find('ol, ul')) continue;
+
+		// Reuse a paragraph already wrapping the item content; otherwise create
+		// one and move the item's nodes into it, preserving inline formatting.
+		const meaningfulNodes = Array.from(lastItem.childNodes).filter(node =>
+			node.nodeType !== 3 || (node.textContent ?? '').trim().length > 0
+		);
+		let paragraph: HTMLElement;
+		if (
+			meaningfulNodes.length === 1 &&
+			meaningfulNodes[0].nodeType === 1 &&
+			(meaningfulNodes[0] as Element).tagName === 'P'
+		) {
+			paragraph = meaningfulNodes[0] as HTMLElement;
+		}
+		else {
+			paragraph = body.ownerDocument.createElement('p');
+			while (lastItem.firstChild) paragraph.appendChild(lastItem.firstChild);
+		}
+
+		lastItem.remove();
+		if (list.querySelector('li')) {
+			list.after(paragraph);
+		}
+		else {
+			list.replaceWith(paragraph);
+		}
 	}
 }
 

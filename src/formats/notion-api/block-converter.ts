@@ -126,6 +126,12 @@ function shouldAddSpacingBetweenBlocks(
 	const listTypes = ['bulleted_list_item', 'numbered_list_item', 'to_do'];
 	const currentIsList = listTypes.includes(currentType);
 	const nextIsList = listTypes.includes(nextType);
+
+	// A list item followed by a quote is emitted as a paragraph + blockquote,
+	// so keep the quote on the immediately following line.
+	if ((currentType === 'numbered_list_item' || currentType === 'bulleted_list_item') && nextType === 'quote') {
+		return false;
+	}
 	const headingTypes = ['heading_1', 'heading_2', 'heading_3', 'heading_4', 'toggle'];
 
 	// Keep a divider directly below a heading: a blank line is unnecessary
@@ -238,7 +244,11 @@ export async function convertBlocksToMarkdown(
 			keysToDelete.forEach(key => context.listCounters!.delete(key));
 		}
 		
-		const markdown = await convertBlockToMarkdown(block, context);
+		const nextBlock = blocks[i + 1];
+		const followedByQuote = block.type === 'numbered_list_item' && nextBlock?.type === 'quote';
+		const markdown = followedByQuote && block.type === 'numbered_list_item'
+			? await convertNumberedListItem(block, context, true)
+			: await convertBlockToMarkdown(block, context);
 	
 		// Special handling for empty paragraphs: preserve them as empty lines
 		// This respects Notion's explicit spacing intent
@@ -630,18 +640,35 @@ export async function convertBulletedListItem(
 	
 	const indentLevel = context.indentLevel || 0;
 	const indent = '    '.repeat(indentLevel); // 4 spaces per indent level
-	let markdown = indent + '- ' + convertRichText(block.bulleted_list_item.rich_text, context);
-	
-	// Process children if they exist
-	const childrenMarkdown = await processChildrenToMarkdown(
+
+	// A bullet with a quote as a direct child is a text paragraph followed by
+	// a separate blockquote, rather than a nested list item.
+	const children = await processBlockChildren({
 		block,
-		context,
-		indentLevel + 1,
-		'bulleted list item'
-	);
-	
-	if (childrenMarkdown) {
-		markdown += '\n' + childrenMarkdown;
+		client: context.client,
+		ctx: context.ctx,
+		blocksCache: context.blocksCache,
+		processor: async (childBlocks) => {
+			const hasQuoteChild = childBlocks.some(child => child.type === 'quote');
+			const childContext = hasQuoteChild
+				? context
+				: { ...context, indentLevel: indentLevel + 1 };
+			return {
+				hasQuoteChild,
+				markdown: await convertBlocksToMarkdown(childBlocks, childContext),
+			};
+		},
+		errorContext: 'bulleted list item',
+	});
+
+	const hasQuoteChild = children?.hasQuoteChild ?? false;
+	let markdown = indent
+		+ (hasQuoteChild ? '' : '- ')
+		+ convertRichText(block.bulleted_list_item.rich_text, context);
+
+	if (children?.markdown) {
+		// Separate the plain text paragraph from the quote with a blank line.
+		markdown += (hasQuoteChild ? '\n\n' : '\n') + children.markdown;
 	}
 	
 	return markdown;
@@ -954,7 +981,8 @@ export async function convertTable(
  */
 export async function convertNumberedListItem(
 	block: BlockObjectResponse,
-	context: BlockConversionContext
+	context: BlockConversionContext,
+	followedByQuote = false
 ): Promise<string> {
 	if (block.type !== 'numbered_list_item') return '';
 	
@@ -971,20 +999,37 @@ export async function convertNumberedListItem(
 	
 	// Use 4 spaces per indent level
 	const indent = '    '.repeat(indentLevel);
-	let markdown = indent + `${currentNumber}. ` + convertRichText(block.numbered_list_item.rich_text, context);
-	
-	// Process children if they exist
-	const childrenMarkdown = await processChildrenToMarkdown(
+
+	// A numbered item with a direct quote child becomes a text paragraph,
+	// followed by the quote as a separate blockquote.
+	const children = await processBlockChildren({
 		block,
-		context,
-		indentLevel + 1,
-		'numbered list item'
-	);
-	
-	if (childrenMarkdown) {
-		markdown += '\n' + childrenMarkdown;
+		client: context.client,
+		ctx: context.ctx,
+		blocksCache: context.blocksCache,
+		processor: async (childBlocks) => {
+			const hasQuoteChild = childBlocks.some(child => child.type === 'quote');
+			const childContext = hasQuoteChild
+				? context
+				: { ...context, indentLevel: indentLevel + 1 };
+			return {
+				hasQuoteChild,
+				markdown: await convertBlocksToMarkdown(childBlocks, childContext),
+			};
+		},
+		errorContext: 'numbered list item',
+	});
+
+	const hasQuoteChild = children?.hasQuoteChild ?? false;
+	const renderAsParagraph = hasQuoteChild || followedByQuote;
+	let markdown = indent
+		+ (renderAsParagraph ? '' : `${currentNumber}. `)
+		+ convertRichText(block.numbered_list_item.rich_text, context);
+
+	if (children?.markdown) {
+		markdown += '\n' + children.markdown;
 	}
-	
+
 	return markdown;
 }
 
@@ -1299,7 +1344,6 @@ export function convertRichText(richTextArray: RichTextItemResponse[], context?:
 			if (rt.annotations.italic) formattedText = '*' + formattedText + '*';
 			if (rt.annotations.code) formattedText = '`' + formattedText + '`';
 			if (rt.annotations.strikethrough) formattedText = '~~' + formattedText + '~~';
-			if (rt.annotations.underline) formattedText = '<u>' + formattedText + '</u>';
 			if (rt.annotations.color && rt.annotations.color.includes('background')) {
 				formattedText = '==' + formattedText + '==';
 			}
