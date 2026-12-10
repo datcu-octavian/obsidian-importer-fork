@@ -249,6 +249,12 @@ test('keeps boundary whitespace outside rich-text formatting', () => {
 	] as never), '  **linked text** ');
 
 	assert.equal(convertRichText([
+		richText('Etymology', { bold: true, underline: true }),
+		richText(' ', { bold: true }),
+		richText('= a- (not) + daman (not to tame) → “that which is untameable”', {}),
+	] as never), '<u>**Etymology**</u> = a- (not) + daman (not to tame) → “that which is untameable”');
+
+	assert.equal(convertRichText([
 		{ ...richText(' linked text ', { italic: true }), href: 'https://example.com' },
 	] as never), ' [*linked text*](https://example.com) ');
 });
