@@ -123,6 +123,34 @@ test('ends a toggle heading\'s list before the block that follows its section', 
 });
 
 
+test('keeps boundary whitespace outside rich-text formatting', () => {
+	const richText = (plain_text: string, annotations: Record<string, unknown>) => ({
+		type: 'text',
+		plain_text,
+		text: { content: plain_text },
+		annotations: {
+			bold: false, italic: false, strikethrough: false, underline: false, code: false,
+			color: 'default', ...annotations,
+		},
+	});
+
+	assert.equal(convertRichText([
+		richText('characteristics ', { italic: true }),
+		richText('as a rule. ', { bold: true }),
+		richText('any ', { italic: true }),
+		richText('tool', {}),
+	] as never), '*characteristics* **as a rule.** *any* tool');
+
+	assert.equal(convertRichText([
+		richText('  ', { bold: true, italic: true }),
+		richText('linked text ', { bold: true }),
+	] as never), '  **linked text** ');
+
+	assert.equal(convertRichText([
+		{ ...richText(' linked text ', { italic: true }), href: 'https://example.com' },
+	] as never), ' [*linked text*](https://example.com) ');
+});
+
 test('all Notion API heading levels become plain H1 headings', () => {
 	const block = {
 		type: 'heading_4',
