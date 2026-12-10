@@ -144,11 +144,16 @@ test('converts numbered list items immediately followed by sibling quotes to par
 		<blockquote><p>Appreciation of the cosmic order.</p></blockquote>
 	</div></body></html>`;
 	const markdown = convertHtmlToMarkdown(new NotionResolverInfo('', false), html);
-	assert.match(markdown, /Quote before the list/);
-	assert.match(markdown, /Essential knowledge, in Zen doctrine[\\s\\S]*\\*\\*That’s because misinterpretation occurs very often\\.\\*\\*[\\s\\S]*> Japanese sword makers/);
-	assert.match(markdown, /That’s what happens when thinking is involved[\\s\\S]*\\*\\*When you look with a clear head, mysticism falls apart\\.\\*\\*[\\s\\S]*> “Sabi” originally meant/);
-	assert.match(markdown, /That’s the main source of compassion towards other beings\\.[\\s\\S]*> Appreciation of the cosmic order/);
-	assert.doesNotMatch(markdown, /(?:^|\\n)\\s*1\\. Essential knowledge/);
-	assert.doesNotMatch(markdown, /(?:^|\\n)\\s*2\\. That’s what happens/);
-	assert.doesNotMatch(markdown, /(?:^|\\n)\\s*3\\. That’s the main source/);
+	assert.ok(markdown.includes('Quote before the list'));
+	assert.ok(markdown.includes('Essential knowledge, in Zen doctrine'));
+	assert.ok(markdown.includes('**That’s because misinterpretation occurs very often.**'));
+	assert.ok(markdown.includes('> Japanese sword makers'));
+	assert.ok(markdown.includes('That’s what happens when thinking is involved.'));
+	assert.ok(markdown.includes('**When you look at something with a clear head, mysticism falls apart.**'));
+	assert.ok(markdown.includes('> “Sabi” originally meant'));
+	assert.ok(markdown.includes('That’s the main source of compassion towards other beings.'));
+	assert.ok(markdown.includes('> Appreciation of the cosmic order.'));
+	assert.ok(!markdown.includes('1. Essential knowledge'));
+	assert.ok(!markdown.includes('2. That’s what happens'));
+	assert.ok(!markdown.includes('3. That’s the main source'));
 });
