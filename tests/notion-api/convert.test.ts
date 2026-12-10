@@ -225,6 +225,75 @@ test('converts Notion toggles to plain H1 headings and keeps their children inli
 	);
 });
 
+test('renders a bullet with a quote child as a text paragraph followed by a blockquote', async () => {
+	const bullet = {
+		object: 'block',
+		id: 'bullet-with-quote',
+		type: 'bulleted_list_item',
+		has_children: true,
+		bulleted_list_item: {
+			rich_text: [
+				{ type: 'text', plain_text: 'Excellent explanation of bhava: ', text: { content: 'Excellent explanation of bhava: ' }, annotations: { bold: false, italic: false, strikethrough: false, underline: false, code: false, color: 'default' } },
+				{ type: 'text', plain_text: 'desire → world becomes defined by this desire → consumer of ice-cream → producer of resources to bring that ice-cream to your sense.', text: { content: 'desire → world becomes defined by this desire → consumer of ice-cream → producer of resources to bring that ice-cream to your sense.' }, annotations: { bold: true, italic: false, strikethrough: false, underline: false, code: false, color: 'default' } },
+			],
+		},
+	};
+	const quote = {
+		object: 'block',
+		id: 'quote-inside-bullet',
+		type: 'quote',
+		has_children: false,
+		quote: {
+			rich_text: [
+				{ type: 'text', plain_text: '"', text: { content: '"' }, annotations: { bold: false, italic: false, strikethrough: false, underline: false, code: false, color: 'default' } },
+				{ type: 'text', plain_text: 'Small-scale becomings fuel the process on both scales.', text: { content: 'Small-scale becomings fuel the process on both scales.' }, annotations: { bold: true, italic: false, strikethrough: false, underline: false, code: false, color: 'default' } },
+				{ type: 'text', plain_text: ' They begin to move out of your imagination into the world when you fasten on a desire to the point of acting on it. Say that you have a desire for chocolate ice cream. Your world then becomes defined by the desire: It consists of anything that either helps you obtain the ice cream or gets in the way. Anything or any people irrelevant to the desire fall into the background of your world at that time." (Thanissaro, 2018, p. 9)', text: { content: ' They begin to move out of your imagination into the world when you fasten on a desire to the point of acting on it. Say that you have a desire for chocolate ice cream. Your world then becomes defined by the desire: It consists of anything that either helps you obtain the ice cream or gets in the way. Anything or any people irrelevant to the desire fall into the background of your world at that time." (Thanissaro, 2018, p. 9)' }, annotations: { bold: false, italic: false, strikethrough: false, underline: false, code: false, color: 'default' } },
+			],
+		},
+	};
+	const page: PageFixture = {
+		pageId: 'bullet-quote-page',
+		blocks: {
+			'bullet-quote-page': { results: [bullet], has_more: false, next_cursor: null },
+			'bullet-with-quote': { results: [quote], has_more: false, next_cursor: null },
+		},
+	};
+	const expected = 'Excellent explanation of bhava: **desire → world becomes defined by this desire → consumer of ice-cream → producer of resources to bring that ice-cream to your sense.**\\n\\n> "**Small-scale becomings fuel the process on both scales.** They begin to move out of your imagination into the world when you fasten on a desire to the point of acting on it. Say that you have a desire for chocolate ice cream. Your world then becomes defined by the desire: It consists of anything that either helps you obtain the ice cream or gets in the way. Anything or any people irrelevant to the desire fall into the background of your world at that time." (Thanissaro, 2018, p. 9)';
+
+	assert.equal(
+		await convertBlocksToMarkdown(page.blocks[page.pageId].results as never, context(page)),
+		expected,
+	);
+	assert.equal(
+		await convertBlocksToMarkdown(page.blocks[page.pageId].results as never, context(page, { singleLineBreaks: true })),
+		expected,
+	);
+
+	const ordinaryBullet = {
+		...bullet,
+		id: 'ordinary-bullet',
+		bulleted_list_item: { rich_text: [{ type: 'text', plain_text: 'Ordinary bullet', text: { content: 'Ordinary bullet' } }] },
+	};
+	const nestedParagraph = {
+		object: 'block',
+		id: 'nested-paragraph',
+		type: 'paragraph',
+		has_children: false,
+		paragraph: { rich_text: [{ type: 'text', plain_text: 'Nested paragraph', text: { content: 'Nested paragraph' } }] },
+	};
+	const ordinaryPage: PageFixture = {
+		pageId: 'ordinary-bullet-page',
+		blocks: {
+			'ordinary-bullet-page': { results: [ordinaryBullet], has_more: false, next_cursor: null },
+			'ordinary-bullet': { results: [nestedParagraph], has_more: false, next_cursor: null },
+		},
+	};
+	assert.equal(
+		await convertBlocksToMarkdown(ordinaryPage.blocks[ordinaryPage.pageId].results as never, context(ordinaryPage)),
+		'- Ordinary bullet\\n    Nested paragraph',
+	);
+});
+
 test('keeps boundary whitespace outside rich-text formatting', () => {
 	const richText = (plain_text: string, annotations: Record<string, unknown>) => ({
 		type: 'text',
