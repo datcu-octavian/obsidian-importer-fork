@@ -522,3 +522,36 @@ test('uses the original block for a synced copy', async () => {
 
 	assert.equal(await convertSyncedBlock(copy as never, syncedContext), 'Original content');
 });
+
+test('renders a numbered item followed by a sibling quote as a text paragraph and blockquote', async () => {
+	const numberedItem = {
+		object: 'block',
+		id: 'numbered-item-before-sibling-quote',
+		type: 'numbered_list_item',
+		has_children: false,
+		numbered_list_item: {
+			rich_text: [
+				{ type: 'text', plain_text: 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\\nto mind, not through the written or spoken word. ', text: { content: 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\\nto mind, not through the written or spoken word. ' }, annotations: { bold: false } },
+				{ type: 'text', plain_text: 'That’s because misinterpretation occurs very often.', text: { content: 'That’s because misinterpretation occurs very often.' }, annotations: { bold: true } },
+			],
+		},
+	};
+	const quote = {
+		object: 'block',
+		id: 'sibling-quote-after-numbered-item',
+		type: 'quote',
+		has_children: false,
+		quote: {
+			rich_text: [{ type: 'text', plain_text: 'Japanese sword makers and appraisers have traditionally talked about the aura-enshrouded “soul” of a blade.', text: { content: 'Japanese sword makers and appraisers have traditionally talked about the aura-enshrouded “soul” of a blade.' } }],
+		},
+	};
+	const page: PageFixture = {
+		pageId: 'numbered-sibling-quote-page',
+		blocks: {
+			'numbered-sibling-quote-page': { results: [numberedItem, quote], has_more: false, next_cursor: null },
+		},
+	};
+	const expected = 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\\nto mind, not through the written or spoken word. **That’s because misinterpretation occurs very often.**\\n> Japanese sword makers and appraisers have traditionally talked about the aura-enshrouded “soul” of a blade.';
+	assert.equal(await convertBlocksToMarkdown(page.blocks[page.pageId].results as never, context(page)), expected);
+	assert.equal(await convertBlocksToMarkdown(page.blocks[page.pageId].results as never, context(page, { singleLineBreaks: true })), expected);
+});
