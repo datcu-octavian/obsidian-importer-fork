@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import * as nodeFs from 'node:fs';
 import * as nodePath from 'node:path';
 
-import { convertBlocksToMarkdown, convertHeading, convertSyncedBlock } from '../../src/formats/notion-api/block-converter';
+import { convertBlocksToMarkdown, convertHeading, convertRichText, convertSyncedBlock } from '../../src/formats/notion-api/block-converter';
 import type { BlockConversionContext } from '../../src/formats/notion-api/types';
 import { expectedFor, expectFile, fixtures } from '../helpers';
 
