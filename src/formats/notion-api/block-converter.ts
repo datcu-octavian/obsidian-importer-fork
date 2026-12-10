@@ -1316,8 +1316,8 @@ export function convertRichText(richTextArray: RichTextItemResponse[], context?:
 		// Keep boundary whitespace outside Markdown delimiters. Notion can include
 		// spaces at the start or end of an annotated rich-text fragment; wrapping
 		// those spaces makes Markdown emphasis render inconsistently.
-		const leadingWhitespace = text.match(/^\\s*/)?.[0] ?? '';
-		const trailingWhitespace = text.match(/\\s*$/)?.[0] ?? '';
+		const leadingWhitespace = text.match(/^\s*/)?.[0] ?? '';
+		const trailingWhitespace = text.match(/\s*$/)?.[0] ?? '';
 		let formattedText = text.slice(leadingWhitespace.length, text.length - trailingWhitespace.length);
 
 		// Apply annotations (inline styles) to the text only, not its boundary spaces.
