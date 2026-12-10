@@ -1316,26 +1316,25 @@ export function convertRichText(richTextArray: RichTextItemResponse[], context?:
 		// Keep boundary whitespace outside Markdown delimiters. Notion can include
 		// spaces at the start or end of an annotated rich-text fragment; wrapping
 		// those spaces makes Markdown emphasis render inconsistently.
-		const whitespace = text.match(/^(\\s*)([\\s\\S]*?)(\\s*)$/);
-		const leadingWhitespace = whitespace?.[1] ?? '';
-		const trailingWhitespace = whitespace?.[3] ?? '';
-		let formattedText = whitespace?.[2] ?? text;
+		const leadingWhitespace = text.match(/^\\s*/)?.[0] ?? '';
+		const trailingWhitespace = text.match(/\\s*$/)?.[0] ?? '';
+		let formattedText = text.slice(leadingWhitespace.length, text.length - trailingWhitespace.length);
 
 		// Apply annotations (inline styles) to the text only, not its boundary spaces.
 		if (rt.annotations && type !== 'equation' && formattedText.length > 0) {
-			if (rt.annotations.bold) formattedText = `**${formattedText}**`;
-			if (rt.annotations.italic) formattedText = `*${formattedText}*`;
-			if (rt.annotations.code) formattedText = `\\`${formattedText}\\``;
-			if (rt.annotations.strikethrough) formattedText = `~~${formattedText}~~`;
-			if (rt.annotations.underline) formattedText = `<u>${formattedText}</u>`;
+			if (rt.annotations.bold) formattedText = '**' + formattedText + '**';
+			if (rt.annotations.italic) formattedText = '*' + formattedText + '*';
+			if (rt.annotations.code) formattedText = '`' + formattedText + '`';
+			if (rt.annotations.strikethrough) formattedText = '~~' + formattedText + '~~';
+			if (rt.annotations.underline) formattedText = '<u>' + formattedText + '</u>';
 			if (rt.annotations.color && rt.annotations.color.includes('background')) {
-				formattedText = `==${formattedText}==`;
+				formattedText = '==' + formattedText + '==';
 			}
 		}
 
 		// Handle links (external href), keeping boundary whitespace outside the link.
 		if (rt.href && type !== 'mention' && formattedText.length > 0) {
-			formattedText = `[${formattedText}](${rt.href})`;
+			formattedText = '[' + formattedText + '](' + rt.href + ')';
 		}
 
 		return leadingWhitespace + formattedText + trailingWhitespace;
