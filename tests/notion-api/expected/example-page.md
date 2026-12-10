@@ -1,6 +1,6 @@
 # A heading
 
-Plain, **bold**, *italic*, ~~struck~~, <u>underlined</u>, `code`, ==highlighted== and a [link](https://example.com).
+Plain, **bold**, *italic*, ~~struck~~, underlined, `code`, ==highlighted== and a [link](https://example.com).
 
 # Lists
 
