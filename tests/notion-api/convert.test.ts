@@ -304,7 +304,7 @@ test('renders a numbered item with a quote child as a text paragraph followed by
 			rich_text: [
 				{
 					type: 'text',
-					plain_text: 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\\nto mind, not through the written or spoken word. ',
+					plain_text: 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\nto mind, not through the written or spoken word. ',
 					text: { content: 'Essential knowledge, in Zen doctrine, can be transmitted only from mind\\nto mind, not through the written or spoken word. ' },
 					annotations: { bold: false, italic: false, strikethrough: false, underline: false, code: false, color: 'default' },
 				},
@@ -370,7 +370,7 @@ test('renders a numbered item with a quote child as a text paragraph followed by
 	};
 	assert.equal(
 		await convertBlocksToMarkdown(ordinaryPage.blocks[ordinaryPage.pageId].results as never, context(ordinaryPage)),
-		'1. Ordinary numbered item\\n    Nested paragraph',
+		'1. Ordinary numbered item\n    Nested paragraph',
 	);
 });
 
