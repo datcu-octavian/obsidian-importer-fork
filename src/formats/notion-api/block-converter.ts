@@ -988,20 +988,36 @@ export async function convertNumberedListItem(
 	
 	// Use 4 spaces per indent level
 	const indent = '    '.repeat(indentLevel);
-	let markdown = indent + `${currentNumber}. ` + convertRichText(block.numbered_list_item.rich_text, context);
-	
-	// Process children if they exist
-	const childrenMarkdown = await processChildrenToMarkdown(
+
+	// A numbered item with a direct quote child becomes a text paragraph,
+	// followed by the quote as a separate blockquote.
+	const children = await processBlockChildren({
 		block,
-		context,
-		indentLevel + 1,
-		'numbered list item'
-	);
-	
-	if (childrenMarkdown) {
-		markdown += '\n' + childrenMarkdown;
+		client: context.client,
+		ctx: context.ctx,
+		blocksCache: context.blocksCache,
+		processor: async (childBlocks) => {
+			const hasQuoteChild = childBlocks.some(child => child.type === 'quote');
+			const childContext = hasQuoteChild
+				? context
+				: { ...context, indentLevel: indentLevel + 1 };
+			return {
+				hasQuoteChild,
+				markdown: await convertBlocksToMarkdown(childBlocks, childContext),
+			};
+		},
+		errorContext: 'numbered list item',
+	});
+
+	const hasQuoteChild = children?.hasQuoteChild ?? false;
+	let markdown = indent
+		+ (hasQuoteChild ? '' : `${currentNumber}. `)
+		+ convertRichText(block.numbered_list_item.rich_text, context);
+
+	if (children?.markdown) {
+		markdown += '\n' + children.markdown;
 	}
-	
+
 	return markdown;
 }
 
