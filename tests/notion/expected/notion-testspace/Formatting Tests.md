@@ -84,7 +84,7 @@ A further-indented text block, equal to a single new paragraph.
 
 # Nested Formatting
 
-### ==A Highlighted Heading==
+# A Highlighted Heading
 
 ==Here is some text that has been highlighted multiple times.==
 
@@ -229,7 +229,7 @@ The following are already escaped for special syntax _eg_ for math or links to h
 
 # Mathematical Equations
 
-## Math in Callouts
+# Math in Callouts
 
 Below is a callout showing a mathematical function.
 
@@ -252,7 +252,7 @@ Below is a callout showing a mathematical function.
 > 
 > where $t$ is time. And $f(x) = g(x)$ when $\small A= B = \begin{cases} 1:x>0 \\ 0:x<0 \end{cases}$.
 
-## Math in Text
+# Math in Text
 
 The complex exponential function is
 
@@ -260,7 +260,7 @@ $$f(t)=Ae^{i\omega t},$$
 
 where $t$ is time.
 
-## Math with Cases
+# Math with Cases
 
 Here is the definition for the absolute value function:
 
@@ -269,7 +269,7 @@ $$|x| = \begin{cases}
 x : & x\ge 0  
 \end{cases}$$
 
-## Math with Trailing Spaces & Linebreaks
+# Math with Trailing Spaces & Linebreaks
 
 - Leading/trailing spaces are not an issue in Notion, but they must be removed when converting to Obsidian.
 - Linebreaks can be an issue within inline math, especially when nested.
@@ -300,7 +300,7 @@ $$\mathrm{abs}(x)=|x|
 x : & x\ge 0  
 \end{cases}$$
 
-## Math With # Variables
+# Math With # Variables
 
 Here is a complicated looking bit of math that uses a `#` variable in a user-defined command:
 

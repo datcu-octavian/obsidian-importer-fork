@@ -1,4 +1,4 @@
-## Tasks
+# Tasks
 
 Things to do this week.
 
@@ -11,12 +11,12 @@ A paragraph after the section.
 
 Inside the outer section.
 
-## Inner section
+# Inner section
 
 Inside the inner section.
 
-### Nothing folded
+# Nothing folded
 
-#### Fourth level
+# Fourth level
 
 Under the fourth level.

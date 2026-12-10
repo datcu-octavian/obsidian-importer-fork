@@ -69,6 +69,26 @@ test('Notion API previews reflect the line-break mode', () => {
 	assert.equal(notionBlocksPreview(paragraphBlocks, true), 'First paragraph\nSecond paragraph');
 });
 
+test('Notion page previews render every heading as plain H1', () => {
+	const headings = [1, 2, 3, 4].map(level => {
+		const type = `heading_${level}`;
+		return {
+			id: `heading-${level}`,
+			type,
+			[type]: {
+				rich_text: [{
+					type: 'text',
+					plain_text: `Heading ${level}`,
+					annotations: { bold: true },
+					text: { content: `Heading ${level}` },
+				}],
+			},
+		};
+	}) as unknown as BlockObjectResponse[];
+
+	assert.equal(notionBlocksPreview(headings), '# Heading 1\n\n# Heading 2\n\n# Heading 3\n\n# Heading 4');
+});
+
 test('Notion starts selected page samples early and reuses them in the preview', async () => {
 	let pageReads = 0;
 	let blockReads = 0;

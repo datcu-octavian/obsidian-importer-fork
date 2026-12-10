@@ -20,10 +20,9 @@ import assert from 'node:assert/strict';
 import * as nodeFs from 'node:fs';
 import * as nodePath from 'node:path';
 
-import { convertBlocksToMarkdown, convertSyncedBlock } from '../../src/formats/notion-api/block-converter';
+import { convertBlocksToMarkdown, convertHeading, convertSyncedBlock } from '../../src/formats/notion-api/block-converter';
 import type { BlockConversionContext } from '../../src/formats/notion-api/types';
 import { expectedFor, expectFile, fixtures } from '../helpers';
-import { MemoryVault, memoryApp } from '../shims/vault';
 
 const FIXTURES = __dirname;
 
@@ -120,45 +119,117 @@ test('ends a toggle heading\'s list before the block that follows its section', 
 
 	const tight = await convertBlocksToMarkdown(blocks as never, context(page, { singleLineBreaks: true }));
 
-	assert.match(tight, /^## Tasks\nThings to do this week\.\n- Write the report\n- Send it\n\nA paragraph after the section\.\n# Outer section\n/);
+	assert.match(tight, /^# Tasks\nThings to do this week\.\n- Write the report\n- Send it\n\nA paragraph after the section\.\n# Outer section\n/);
 });
 
-test('hands a synced block\'s own note to the importer to place and write', async () => {
-	const vault = new MemoryVault();
-	await vault.createFolder('Notion');
+
+test('all Notion API heading levels become plain H1 headings', () => {
+	const block = {
+		type: 'heading_4',
+		heading_4: {
+			rich_text: [{
+				type: 'text',
+				plain_text: 'Why this assertion:',
+				annotations: { bold: true, italic: true },
+				text: { content: 'Why this assertion:' },
+			}],
+		},
+	};
+	assert.equal(convertHeading(block as never, { indentLevel: 0 } as BlockConversionContext), '# Why this assertion:');
+});
+
+test('expands a synced block inline instead of creating a separate note', async () => {
+	const paragraph = {
+		object: 'block',
+		id: 'child-paragraph',
+		type: 'paragraph',
+		has_children: false,
+		paragraph: { rich_text: [{ type: 'text', plain_text: 'Inline synced content', text: { content: 'Inline synced content' } }] },
+	};
 	const block = {
 		id: 'synced-id',
 		type: 'synced_block',
-		has_children: false,
+		has_children: true,
 		synced_block: { synced_from: null },
 	};
-	const asked: { blockId: string, folder: string, name: string }[] = [];
 	const syncedContext = {
 		ctx: REPORTER,
-		client: { blocks: { retrieve: async () => block } },
+		client: {
+			blocks: {
+				retrieve: async () => block,
+				children: { list: async () => ({ object: 'list', results: [paragraph], has_more: false, next_cursor: null }) },
+			},
+		},
 		currentFolderPath: 'Notion',
 		currentFilePath: 'Notion/Example.md',
-		currentPageTitle: 'Example',
 		downloadExternalAttachments: false,
-		syncedBlocksMap: new Map(),
-		vault,
-		app: memoryApp(vault),
-		syncedBlockFile: async ({ blockId, folderPath, fileName, convert }: {
-			blockId: string,
-			folderPath: string,
-			fileName: string,
-			convert: (path: string, options: { forChildrenOnly: boolean, keepPlaceholders: boolean }) => Promise<string>,
-		}) => {
-			asked.push({ blockId, folder: folderPath, name: fileName });
-			const path = `${folderPath}/${fileName}`;
-			await vault.create(path, await convert(path, { forChildrenOnly: false, keepPlaceholders: true }));
-
-			return path;
-		},
+		blocksCache: new Map(),
 	} as unknown as BlockConversionContext;
 
-	const link = await convertSyncedBlock(block as never, syncedContext);
+	const markdown = await convertSyncedBlock(block as never, syncedContext);
 
-	assert.deepEqual(asked, [{ blockId: 'synced-id', folder: 'Notion', name: 'Example synced block.md' }]);
-	assert.equal(link, '![[Notion/Example synced block.md]]');
+	assert.equal(markdown, 'Inline synced content');
+	assert.doesNotMatch(markdown, /!\[\[/, 'the synced content is not an Obsidian embed');
+});
+
+test('reports an unavailable original synced block without throwing', async () => {
+	const failures: string[] = [];
+	const syncedContext = {
+		ctx: {
+			...REPORTER,
+			reportFailed: (name: string, reason?: unknown) => failures.push(`${name}: ${String(reason)}`),
+		},
+		client: { blocks: { retrieve: async () => { throw new Error('not found'); } } },
+		currentFolderPath: 'Notion',
+		currentFilePath: 'Notion/Example.md',
+		downloadExternalAttachments: false,
+	} as unknown as BlockConversionContext;
+	const block = {
+		id: 'missing-id',
+		type: 'synced_block',
+		has_children: true,
+		synced_block: { synced_from: null },
+	};
+
+	const markdown = await convertSyncedBlock(block as never, syncedContext);
+
+	assert.match(markdown, /Failed to expand synced block/);
+	assert.equal(failures.length, 1);
+});
+
+test('uses the original block for a synced copy', async () => {
+	const original = {
+		id: 'original-id',
+		type: 'synced_block',
+		has_children: true,
+		synced_block: { synced_from: null },
+	};
+	const copy = {
+		id: 'copy-id',
+		type: 'synced_block',
+		has_children: false,
+		synced_block: { synced_from: { type: 'block_id', block_id: 'original-id' } },
+	};
+	const paragraph = {
+		object: 'block', id: 'child-paragraph', type: 'paragraph', has_children: false,
+		paragraph: { rich_text: [{ type: 'text', plain_text: 'Original content', text: { content: 'Original content' } }] },
+	};
+	const syncedContext = {
+		ctx: REPORTER,
+		client: {
+			blocks: {
+				retrieve: async ({ block_id }: { block_id: string }) => {
+					assert.equal(block_id, 'original-id');
+					return original;
+				},
+				children: { list: async () => ({ object: 'list', results: [paragraph], has_more: false, next_cursor: null }) },
+			},
+		},
+		currentFolderPath: 'Notion',
+		currentFilePath: 'Notion/Example.md',
+		downloadExternalAttachments: false,
+		blocksCache: new Map(),
+	} as unknown as BlockConversionContext;
+
+	assert.equal(await convertSyncedBlock(copy as never, syncedContext), 'Original content');
 });

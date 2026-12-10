@@ -18,17 +18,17 @@ This page is a reference for all the major block-types in Notion, so that they c
 
 # Heading Blocks (Including This One)
 
-## A Heading 2 Block
+# A Heading 2 Block
 
-### A Heading 3 Block
+# A Heading 3 Block
 
 With a text block below the lowest level.
 
 # A Toggle Heading 1
 
-## A Toggle Heading 2
+# A Toggle Heading 2
 
-### A Toggle Heading 3
+# A Toggle Heading 3
 
 With a hidden text block.
 

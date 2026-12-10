@@ -1,22 +1,22 @@
-## Weekly sync
+# Weekly sync
 
-### Summary
+# Summary
 
 The team agreed to ship the importer fix this week.
 
-### Notes
+# Notes
 
 - Ship the fix on Thursday
 - Write up the migration notes
 
-### Transcript
+# Transcript
 
 **Ada:** Where did we land on the import?
 
 **Grace:** Thursday, assuming review goes through.
 
-## Summary
+# Summary
 
 A short catch-up with no agenda.
 
-## Design review
+# Design review

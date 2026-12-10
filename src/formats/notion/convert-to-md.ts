@@ -82,6 +82,7 @@ export function convertHtmlToMarkdown(info: NotionResolverInfo, text: string, on
 	replaceElementsWithChildren(body, 'div.indented');
 	replaceElementsWithChildren(body, 'details');
 	fixToggleHeadings(body);
+	normalizeHeadingElements(body);
 	unwrapNotionListWrappers(body);
 	fixNotionLists(body, 'ul');
 	fixNotionLists(body, 'ol');
@@ -598,10 +599,10 @@ function fixNotionDates(body: HTMLElement) {
 	}
 }
 
-const fontSizeToHeadings: Record<string, 'h1' | 'h2' | 'h3'> = {
+const fontSizeToHeadings: Record<string, 'h1'> = {
 	'1.875em': 'h1',
-	'1.5em': 'h2',
-	'1.25em': 'h3',
+	'1.5em': 'h1',
+	'1.25em': 'h1',
 };
 
 function fixToggleHeadings(body: HTMLElement) {
@@ -612,10 +613,17 @@ function fixToggleHeadings(body: HTMLElement) {
 
 		for (const key of Object.keys(fontSizeToHeadings)) {
 			if (style.includes(key)) {
-				heading.replaceWith(createEl(fontSizeToHeadings[key], { text: heading.textContent ?? '' }));
+				heading.replaceWith(createEl('h1', { text: heading.textContent ?? '' }));
 				break;
 			}
 		}
+	}
+}
+
+/** Convert exported Notion headings to plain level-one headings. */
+function normalizeHeadingElements(body: HTMLElement) {
+	for (const heading of body.findAll('h1, h2, h3, h4, h5, h6')) {
+		heading.replaceWith(createEl('h1', { text: heading.textContent ?? '' }));
 	}
 }
 
