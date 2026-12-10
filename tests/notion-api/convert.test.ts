@@ -153,6 +153,78 @@ test('keeps dividers directly below headings without a blank line', async () => 
 	);
 });
 
+test('converts Notion toggles to plain H1 headings and keeps their children inline', async () => {
+	const toggle = {
+		object: 'block',
+		id: 'toggle-parent',
+		type: 'toggle',
+		has_children: true,
+		toggle: {
+			rich_text: [{
+				type: 'text',
+				plain_text: 'Parent toggle',
+				text: { content: 'Parent toggle' },
+				annotations: { bold: true },
+			}],
+		},
+	};
+	const paragraph = {
+		object: 'block',
+		id: 'toggle-paragraph',
+		type: 'paragraph',
+		has_children: false,
+		paragraph: { rich_text: [{ type: 'text', plain_text: 'Content inside toggle', text: { content: 'Content inside toggle' } }] },
+	};
+	const nestedToggle = {
+		object: 'block',
+		id: 'toggle-nested',
+		type: 'toggle',
+		has_children: true,
+		toggle: {
+			rich_text: [{
+				type: 'text',
+				plain_text: 'Nested toggle',
+				text: { content: 'Nested toggle' },
+				annotations: { italic: true },
+			}],
+		},
+	};
+	const nestedParagraph = {
+		object: 'block',
+		id: 'toggle-nested-paragraph',
+		type: 'paragraph',
+		has_children: false,
+		paragraph: { rich_text: [{ type: 'text', plain_text: 'Nested content', text: { content: 'Nested content' } }] },
+	};
+	const page: PageFixture = {
+		pageId: 'toggle-page',
+		blocks: {
+			'toggle-page': { results: [toggle], has_more: false, next_cursor: null },
+			'toggle-parent': { results: [paragraph, nestedToggle], has_more: false, next_cursor: null },
+			'toggle-nested': { results: [nestedParagraph], has_more: false, next_cursor: null },
+		},
+	};
+
+	const markdown = await convertBlocksToMarkdown(
+		page.blocks[page.pageId].results as never,
+		context(page),
+	);
+	assert.equal(
+		markdown,
+		'# Parent toggle\\nContent inside toggle\\n\\n# Nested toggle\\nNested content',
+	);
+	assert.doesNotMatch(markdown, /> \\[!note\\]/, 'toggles should not be imported as callouts');
+
+	const tight = await convertBlocksToMarkdown(
+		page.blocks[page.pageId].results as never,
+		context(page, { singleLineBreaks: true }),
+	);
+	assert.equal(
+		tight,
+		'# Parent toggle\\nContent inside toggle\\n# Nested toggle\\nNested content',
+	);
+});
+
 test('keeps boundary whitespace outside rich-text formatting', () => {
 	const richText = (plain_text: string, annotations: Record<string, unknown>) => ({
 		type: 'text',
