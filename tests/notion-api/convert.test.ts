@@ -145,11 +145,11 @@ test('keeps dividers directly below headings without a blank line', async () => 
 
 	assert.equal(
 		await convertBlocksToMarkdown(blocks as never, context(page)),
-		'# Comments & Connections:\\n---',
+		'# Comments & Connections:\n---',
 	);
 	assert.equal(
 		await convertBlocksToMarkdown(blocks as never, context(page, { singleLineBreaks: true })),
-		'# Comments & Connections:\\n---',
+		'# Comments & Connections:\n---',
 	);
 });
 
@@ -211,7 +211,7 @@ test('converts Notion toggles to plain H1 headings and keeps their children inli
 	);
 	assert.equal(
 		markdown,
-		'# Parent toggle\\nContent inside toggle\\n\\n# Nested toggle\\nNested content',
+		'# Parent toggle\nContent inside toggle\n\n# Nested toggle\nNested content',
 	);
 	assert.ok(!markdown.includes('> [!note]'), 'toggles should not be imported as callouts');
 
@@ -221,7 +221,7 @@ test('converts Notion toggles to plain H1 headings and keeps their children inli
 	);
 	assert.equal(
 		tight,
-		'# Parent toggle\\nContent inside toggle\\n# Nested toggle\\nNested content',
+		'# Parent toggle\nContent inside toggle\n# Nested toggle\nNested content',
 	);
 });
 
