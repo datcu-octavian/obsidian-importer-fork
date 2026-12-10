@@ -1316,7 +1316,6 @@ export function convertRichText(richTextArray: RichTextItemResponse[], context?:
 			if (rt.annotations.italic) formattedText = '*' + formattedText + '*';
 			if (rt.annotations.code) formattedText = '`' + formattedText + '`';
 			if (rt.annotations.strikethrough) formattedText = '~~' + formattedText + '~~';
-			if (rt.annotations.underline) formattedText = '<u>' + formattedText + '</u>';
 			if (rt.annotations.color && rt.annotations.color.includes('background')) {
 				formattedText = '==' + formattedText + '==';
 			}
