@@ -258,7 +258,7 @@ test('renders a bullet with a quote child as a text paragraph followed by a bloc
 			'bullet-with-quote': { results: [quote], has_more: false, next_cursor: null },
 		},
 	};
-	const expected = 'Excellent explanation of bhava: **desire → world becomes defined by this desire → consumer of ice-cream → producer of resources to bring that ice-cream to your sense.**\\n\\n> "**Small-scale becomings fuel the process on both scales.** They begin to move out of your imagination into the world when you fasten on a desire to the point of acting on it. Say that you have a desire for chocolate ice cream. Your world then becomes defined by the desire: It consists of anything that either helps you obtain the ice cream or gets in the way. Anything or any people irrelevant to the desire fall into the background of your world at that time." (Thanissaro, 2018, p. 9)';
+	const expected = 'Excellent explanation of bhava: **desire → world becomes defined by this desire → consumer of ice-cream → producer of resources to bring that ice-cream to your sense.**\n\n> "**Small-scale becomings fuel the process on both scales.** They begin to move out of your imagination into the world when you fasten on a desire to the point of acting on it. Say that you have a desire for chocolate ice cream. Your world then becomes defined by the desire: It consists of anything that either helps you obtain the ice cream or gets in the way. Anything or any people irrelevant to the desire fall into the background of your world at that time." (Thanissaro, 2018, p. 9)';
 
 	assert.equal(
 		await convertBlocksToMarkdown(page.blocks[page.pageId].results as never, context(page)),
@@ -290,7 +290,7 @@ test('renders a bullet with a quote child as a text paragraph followed by a bloc
 	};
 	assert.equal(
 		await convertBlocksToMarkdown(ordinaryPage.blocks[ordinaryPage.pageId].results as never, context(ordinaryPage)),
-		'- Ordinary bullet\\n    Nested paragraph',
+		'- Ordinary bullet\n    Nested paragraph',
 	);
 });
 
