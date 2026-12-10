@@ -688,9 +688,28 @@ function fixNotionLists(body: HTMLElement, tagName: 'ul' | 'ol') {
  * blocks. When an ordered-list item is immediately followed by a blockquote,
  * convert the final list item to a paragraph so it is not numbered.
  */
+function isOnlyBlockquoteContainer(element: Element): boolean {
+	if (element.tagName === 'BLOCKQUOTE') return true;
+	const children = Array.from(element.children);
+	return children.length === 1 && isOnlyBlockquoteContainer(children[0]);
+}
+
+function isImmediatelyFollowedByQuote(list: HTMLElement, body: HTMLElement): boolean {
+	let current: Element = list;
+	while (current !== body) {
+		const next = current.nextElementSibling;
+		if (next) return isOnlyBlockquoteContainer(next);
+		if (!current.parentElement) return false;
+		current = current.parentElement;
+	}
+	return false;
+}
+
 function unwrapNumberedListItemsBeforeQuotes(body: HTMLElement) {
 	for (const list of body.findAll('ol')) {
-		if (list.nextElementSibling?.tagName !== 'BLOCKQUOTE') continue;
+		// Notion may wrap each exported block in one or more divs, so look
+		// beyond those wrappers while ensuring the next block is a quote.
+		if (!isImmediatelyFollowedByQuote(list, body)) continue;
 
 		const items = Array.from(list.children).filter(child => child.tagName === 'LI') as HTMLElement[];
 		const lastItem = items[items.length - 1];
