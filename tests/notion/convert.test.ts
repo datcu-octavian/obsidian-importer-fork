@@ -132,3 +132,23 @@ for (const exported of exports_) {
 		}
 	});
 }
+
+test('converts numbered list items immediately followed by sibling quotes to paragraphs in Notion HTML exports', () => {
+	const html = `<!doctype html><html><body><div class="page-body">
+		<blockquote><p>Quote before the list</p></blockquote>
+		<ol class="numbered-list"><li>Essential knowledge, in Zen doctrine, can be transmitted only from mind to mind, not through the written or spoken word. <strong>That’s because misinterpretation occurs very often.</strong></li></ol>
+		<blockquote><p>Japanese sword makers and appraisers have traditionally talked about the soul of a blade.</p></blockquote>
+		<ol class="numbered-list" start="2"><li>That’s what happens when thinking is involved. <strong>When you look at something with a clear head, mysticism falls apart.</strong></li></ol>
+		<blockquote><p>“Sabi” originally meant chill, lean, or withered.</p></blockquote>
+		<ol class="numbered-list" start="3"><li>That’s the main source of compassion towards other beings.</li></ol>
+		<blockquote><p>Appreciation of the cosmic order.</p></blockquote>
+	</div></body></html>`;
+	const markdown = convertHtmlToMarkdown(new NotionResolverInfo('', false), html);
+	assert.match(markdown, /Quote before the list/);
+	assert.match(markdown, /Essential knowledge, in Zen doctrine[\\s\\S]*\\*\\*That’s because misinterpretation occurs very often\\.\\*\\*[\\s\\S]*> Japanese sword makers/);
+	assert.match(markdown, /That’s what happens when thinking is involved[\\s\\S]*\\*\\*When you look with a clear head, mysticism falls apart\\.\\*\\*[\\s\\S]*> “Sabi” originally meant/);
+	assert.match(markdown, /That’s the main source of compassion towards other beings\\.[\\s\\S]*> Appreciation of the cosmic order/);
+	assert.doesNotMatch(markdown, /(?:^|\\n)\\s*1\\. Essential knowledge/);
+	assert.doesNotMatch(markdown, /(?:^|\\n)\\s*2\\. That’s what happens/);
+	assert.doesNotMatch(markdown, /(?:^|\\n)\\s*3\\. That’s the main source/);
+});
