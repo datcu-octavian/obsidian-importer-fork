@@ -8,7 +8,6 @@ import {
 	RichTextItemResponse,
 } from '@notionhq/client';
 import { normalizePath, TFile } from 'obsidian';
-import { parseFilePath } from '../../filesystem';
 import { sanitizeFileName } from '../../util';
 import { i18n } from '../../i18n';
 
@@ -550,7 +549,7 @@ async function convertMeetingNotes(
 	meetingNotes: MeetingNotesBlock,
 	context: BlockConversionContext
 ): Promise<string> {
-	const title = convertRichText(meetingNotes.title ?? [], context).trim();
+	const title = (meetingNotes.title ?? []).map(item => item.plain_text).join('').trim();
 	const name = title || i18n.importer.notionApi.labelUntitledMeeting({ id: blockId.substring(0, 8) });
 
 	// Content is unavailable until Notion marks the notes ready.
@@ -559,11 +558,10 @@ async function convertMeetingNotes(
 			i18n.importer.notionApi.labelMeetingNotes({ name }),
 			i18n.importer.notionApi.reasonMeetingNotesPending({ status: meetingNotes.status })
 		);
-		return title ? `## ${title}` : '';
+		return title ? `# ${title}` : '';
 	}
 
-	const sectionLevel = title ? '###' : '##';
-	const parts: string[] = title ? [`## ${title}`] : [];
+	const parts: string[] = title ? [`# ${title}`] : [];
 
 	for (const { key, heading, label } of MEETING_NOTES_SECTIONS) {
 		const sectionId = meetingNotes.children?.[key];
@@ -577,7 +575,7 @@ async function convertMeetingNotes(
 			const content = await convertBlocksToMarkdown(children, { ...context, listCounters: new Map() });
 			if (!content.trim()) continue;
 
-			parts.push(`${sectionLevel} ${heading}`, content);
+			parts.push(`# ${heading}`, content);
 		}
 		catch (error) {
 			const errorMsg = error instanceof Error ? error.message : String(error);
@@ -629,38 +627,30 @@ function isHeading(block: BlockObjectResponse): boolean {
  * Convert heading block to Markdown
  */
 export function convertHeading(block: BlockObjectResponse, context: BlockConversionContext): string {
-	// Get indent level if heading is nested in a list
-	const indentLevel = context?.indentLevel || 0;
-	const indent = '    '.repeat(indentLevel); // 4 spaces per indent level
-	
-	let headingPrefix = '';
+	const indent = '    '.repeat(context.indentLevel || 0);
 	let headingData: HeaderContentWithRichTextAndColorResponse;
-	
-	if (block.type === 'heading_1') {
-		headingPrefix = '# ';
-		headingData = block.heading_1;
-	}
-	else if (block.type === 'heading_2') {
-		headingPrefix = '## ';
-		headingData = block.heading_2;
-	}
-	else if (block.type === 'heading_3') {
-		headingPrefix = '### ';
-		headingData = block.heading_3;
-	}
-	else if (block.type === 'heading_4') {
-		headingPrefix = '#### ';
-		headingData = block.heading_4;
-	}
-	else {
-		return '';
-	}
-	
-	const headingText = convertRichText(headingData.rich_text, context);
-	
-	return indent + headingPrefix + headingText;
-}
 
+	switch (block.type) {
+		case 'heading_1':
+			headingData = block.heading_1;
+			break;
+		case 'heading_2':
+			headingData = block.heading_2;
+			break;
+		case 'heading_3':
+			headingData = block.heading_3;
+			break;
+		case 'heading_4':
+			headingData = block.heading_4;
+			break;
+		default:
+			return '';
+	}
+
+	// Headings are always level one and use plain text, not rich-text formatting.
+	const headingText = headingData.rich_text.map(item => item.plain_text).join('');
+	return indent + '# ' + headingText;
+}
 /**
  * Convert bulleted list item to Markdown with nested children support
  */
@@ -900,61 +890,78 @@ async function createSyncedBlockFile(
  * Convert a Notion synced_block to Obsidian wiki link
  * Handles both original blocks and synced copies
  */
+const MAX_SYNCED_BLOCK_DEPTH = 50;
+
 export async function convertSyncedBlock(
 	block: BlockObjectResponse,
 	context: BlockConversionContext
 ): Promise<string> {
-	if (block.type !== 'synced_block') return '';
-	
-	const syncedBlockData = block.synced_block;
-	if (!syncedBlockData) return '';
-	
-	const { syncedBlocksMap } = context;
-	if (!syncedBlocksMap) {
-		console.error('syncedBlocksMap is required for synced blocks');
-		return '';
+	if (block.type !== 'synced_block' || !block.synced_block) return '';
+
+	// Copies point to their original; originals point to themselves.
+	const originalBlockId = block.synced_block.synced_from?.block_id ?? block.id;
+	const activeIds = context.activeSyncedBlockIds ?? new Set<string>();
+	if (activeIds.has(originalBlockId)) {
+		return `<!-- Skipped cyclic synced block: ${originalBlockId} -->`;
 	}
-	
-	// Determine if this is an original block or a synced copy
-	const isOriginal = syncedBlockData.synced_from === null;
-	const originalBlockId = isOriginal ? block.id : syncedBlockData.synced_from!.block_id;
-	
-	// Check if we already have a file for this synced block
-	let filePath = syncedBlocksMap.get(originalBlockId);
-	
-	if (!filePath) {
-		// File doesn't exist yet, create it
-		try {
-			filePath = await createSyncedBlockFile(originalBlockId, context);
-			// Record the mapping
-			syncedBlocksMap.set(originalBlockId, filePath);
+	if (activeIds.size >= MAX_SYNCED_BLOCK_DEPTH) {
+		return `<!-- Skipped synced block beyond maximum nesting depth (${MAX_SYNCED_BLOCK_DEPTH}): ${originalBlockId} -->`;
+	}
+
+	activeIds.add(originalBlockId);
+	try {
+		const retrievedBlock = await makeNotionRequest(
+			() => context.client.blocks.retrieve({ block_id: originalBlockId }),
+			context.ctx,
+		);
+		if (!('type' in retrievedBlock)) {
+			throw new Error(`Retrieved synced block ${originalBlockId} is partial`);
 		}
-		catch (error) {
-			// Error is already reported inside createSyncedBlockFile with proper filename
-			// Just return error comment
-			const errorMsg = error instanceof Error ? error.message : String(error);
-			console.error(`Failed to process synced block ${originalBlockId}:`, error);
-			return `<!-- Failed to import synced block: ${errorMsg} -->`;
+
+		const original = retrievedBlock as BlockObjectResponse;
+		const children = original.has_children
+			? await getBlockChildren(originalBlockId, context.client, context.ctx, context.blocksCache)
+			: [];
+		const markdown = await convertBlocksToMarkdown(children, {
+			...context,
+			isProcessingSyncedBlock: true,
+			activeSyncedBlockIds: activeIds,
+		});
+
+		const pageIds = extractPlaceholderIds(markdown, PlaceholderType.SYNCED_CHILD_PAGE);
+		const databaseIds = extractPlaceholderIds(markdown, PlaceholderType.SYNCED_CHILD_DATABASE);
+		context.onSyncedChildrenDiscovered?.(pageIds, databaseIds);
+
+		// These placeholders now live in the destination page, not a separate synced-block note.
+		// Record them against that page so the existing replacement pass can resolve them.
+		if (!context.forChildrenOnly && context.currentFilePath) {
+			if (pageIds.length > 0 && context.syncedChildPagePlaceholders) {
+				const ids = context.syncedChildPagePlaceholders.get(context.currentFilePath) ?? new Set<string>();
+				pageIds.forEach(id => ids.add(id));
+				context.syncedChildPagePlaceholders.set(context.currentFilePath, ids);
+			}
+			if (databaseIds.length > 0 && context.syncedChildDatabasePlaceholders) {
+				const ids = context.syncedChildDatabasePlaceholders.get(context.currentFilePath) ?? new Set<string>();
+				databaseIds.forEach(id => ids.add(id));
+				context.syncedChildDatabasePlaceholders.set(context.currentFilePath, ids);
+			}
 		}
+
+		return markdown;
 	}
-	
-	// Get the synced block file from vault
-	const syncedBlockFile = context.vault.getAbstractFileByPath(normalizePath(filePath));
-	
-	if (syncedBlockFile && syncedBlockFile instanceof TFile) {
-		// Use generateMarkdownLink to respect user's link format settings
-		const sourceFilePath = context.currentFilePath || context.currentFolderPath;
-		const link = context.app.fileManager.generateMarkdownLink(syncedBlockFile, sourceFilePath);
-		// Add embed prefix
-		return `!${link}`;
+	catch (error) {
+		const errorMessage = error instanceof Error ? error.message : String(error);
+		console.error(`Failed to expand synced block ${originalBlockId} inline:`, error);
+		context.ctx.reportFailed(
+			i18n.importer.notionApi.labelSyncedBlock({ name: context.currentPageTitle || originalBlockId }),
+			errorMessage,
+		);
+		return `<!-- Failed to expand synced block: ${errorMessage} -->`;
 	}
-	else {
-		// Fallback to wiki link if file not found
-		const { basename } = parseFilePath(filePath);
-		return `![[${basename}]]`;
+	finally {
+		activeIds.delete(originalBlockId);
 	}
 }
-
 /**
  * Convert a Notion toggle block to Obsidian foldable callout
  * Uses + for expanded state (foldable) and - for collapsed state (expandable)

@@ -85,6 +85,14 @@ test('single line breaks compact adjacent Notion paragraphs', () => {
 	assert.doesNotMatch(tight, /First paragraph\n\nSecond paragraph/);
 });
 
+test('all Notion export headings become plain H1 headings', () => {
+	const html = '<!doctype html><html><body><div class="page-body"><h1>First level</h1><h2><strong>Bold heading</strong></h2><h3>Third level</h3><h4>Fourth level</h4><h6>Sixth level</h6><details><summary style="font-size: 1.5em"><strong>Toggle heading</strong></summary><p>Body</p></details></div></body></html>';
+	const markdown = convertHtmlToMarkdown(new NotionResolverInfo('', false), html);
+	assert.match(markdown, /^# First level\n\n# Bold heading\n\n# Third level\n\n# Fourth level\n\n# Sixth level\n\n# Toggle heading/m);
+	assert.doesNotMatch(markdown, /^#{2,6} /m);
+	assert.doesNotMatch(markdown, /^# \*\*/m);
+});
+
 for (const exported of exports_) {
 	test(`converts ${exported.name}`, async () => {
 		const entries = await readExport(nodeFs.readFileSync(exported.path));

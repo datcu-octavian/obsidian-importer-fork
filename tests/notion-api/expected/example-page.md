@@ -2,7 +2,7 @@
 
 Plain, **bold**, *italic*, ~~struck~~, <u>underlined</u>, `code`, ==highlighted== and a [link](https://example.com).
 
-## Lists
+# Lists
 
 - First
     - Nested
@@ -38,7 +38,7 @@ $$
 
 A date mention:  2024-06-01 
 
-## Indented text
+# Indented text
 
 A parent line.
     An indented child line.

@@ -292,6 +292,10 @@ export interface BlockConversionContext {
 	onAttachmentDownloaded?: (filename: string) => void;
 	currentPageTitle?: string; // Current page title for attachment naming fallback
 	isProcessingSyncedBlock?: boolean; // Flag to indicate we're processing synced block content
+	/** IDs currently being expanded; shared through nested conversion to stop cycles. */
+	activeSyncedBlockIds?: Set<string>;
+	/** Records child pages and databases discovered inside inline synced-block content. */
+	onSyncedChildrenDiscovered?: (pageIds: string[], databaseIds: string[]) => void;
 	getAvailableAttachmentPath?: (filename: string) => Promise<string>; // Function to get available attachment path
 	/**
 	 * Place, convert and write a synced block's own note, and say where it went.

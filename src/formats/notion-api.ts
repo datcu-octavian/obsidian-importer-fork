@@ -219,10 +219,10 @@ function notionMediaPreview(type: NotionPreviewMediaType, caption: string): stri
 function notionBlockPreview(block: BlockObjectResponse): string {
 	switch (block.type) {
 		case 'paragraph': return convertRichText(block.paragraph.rich_text);
-		case 'heading_1': return `# ${convertRichText(block.heading_1.rich_text)}`;
-		case 'heading_2': return `## ${convertRichText(block.heading_2.rich_text)}`;
-		case 'heading_3': return `### ${convertRichText(block.heading_3.rich_text)}`;
-		case 'heading_4': return `#### ${convertRichText(block.heading_4.rich_text)}`;
+		case 'heading_1': return `# ${block.heading_1.rich_text.map(item => item.plain_text).join('')}`;
+		case 'heading_2': return `# ${block.heading_2.rich_text.map(item => item.plain_text).join('')}`;
+		case 'heading_3': return `# ${block.heading_3.rich_text.map(item => item.plain_text).join('')}`;
+		case 'heading_4': return `# ${block.heading_4.rich_text.map(item => item.plain_text).join('')}`;
 		case 'bulleted_list_item': return `- ${convertRichText(block.bulleted_list_item.rich_text)}`;
 		case 'numbered_list_item': return `1. ${convertRichText(block.numbered_list_item.rich_text)}`;
 		case 'to_do': return `- [${block.to_do.checked ? 'x' : ' '}] ${convertRichText(block.to_do.rich_text)}`;
@@ -1282,7 +1282,10 @@ export class NotionAPIImporter extends FormatImporter {
 				getAvailableAttachmentPath: async (filename: string) => {
 					return await this.getAvailablePathForAttachment(filename, [], mdFilePath);
 				},
-				syncedBlockFile: request => this.importSyncedBlockFile(ctx, request),
+				onSyncedChildrenDiscovered: (pageIds, databaseIds) => {
+					pageIds.forEach(id => this.syncedChildPagesToReach.add(id));
+					databaseIds.forEach(id => this.syncedChildDatabasesToReach.add(id));
+				},
 			});
 
 			// Process database placeholders
@@ -1821,7 +1824,7 @@ export class NotionAPIImporter extends FormatImporter {
 							catch (error) {
 								// Failed to import (no access or error)
 								console.warn(`Failed to import synced child page ${pageId}:`, error);
-								content = content.replace(pagePlaceholder, `**Page** _(no access)_`);
+								content = content.split(pagePlaceholder).join(`**Page** _(no access)_`);
 								continue; // Skip to next page ID
 							}
 						}
@@ -1832,7 +1835,7 @@ export class NotionAPIImporter extends FormatImporter {
 							const targetFile = this.vault.getAbstractFileByPath(pagePath + '.md');
 							if (targetFile && targetFile instanceof TFile) {
 								const link = this.app.fileManager.generateMarkdownLink(targetFile, file.path);
-								content = content.replace(pagePlaceholder, link);
+								content = content.split(pagePlaceholder).join(link);
 								replacedCount++;
 							}
 						}
@@ -1884,7 +1887,7 @@ export class NotionAPIImporter extends FormatImporter {
 							catch (error) {
 								// Failed to import (no access or error)
 								console.warn(`Failed to import synced child database ${databaseId}:`, error);
-								content = content.replace(dbPlaceholder, error instanceof LinkedDatabaseError
+								content = content.split(dbPlaceholder).join(error instanceof LinkedDatabaseError
 									? LINKED_DATABASE_COMMENT : `**Database** _(no access)_`);
 								continue; // Skip to next database ID
 							}
@@ -1897,7 +1900,7 @@ export class NotionAPIImporter extends FormatImporter {
 							const targetFile = this.vault.getAbstractFileByPath(baseFilePath + '.base');
 							if (targetFile && targetFile instanceof TFile) {
 								const link = this.app.fileManager.generateMarkdownLink(targetFile, file.path);
-								content = content.replace(dbPlaceholder, link);
+								content = content.split(dbPlaceholder).join(link);
 								replacedCount++;
 							}
 						}
