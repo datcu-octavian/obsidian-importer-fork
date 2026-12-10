@@ -98,45 +98,6 @@ function isEmptyParagraph(block: BlockObjectResponse | null | undefined): boolea
 }
 
 /**
- * Convert a toggle block to Obsidian foldable callout
- * 
- * @param title - The title text for the callout
- * @param block - The parent block (must have children)
- * @param context - Block conversion context
- * @param errorContext - Context string for error messages
- * @returns Markdown string in callout format
- */
-async function convertToFoldableCallout(
-	title: string,
-	block: BlockObjectResponse,
-	context: BlockConversionContext,
-	errorContext: BlockContext
-): Promise<string> {
-	// Default to expanded (+) state
-	const foldState = '+';
-	
-	// Create Obsidian foldable callout
-	// Using 'note' type as default
-	let markdown = `> [!note]${foldState} ${title}\n`;
-	
-	// Process children if they exist
-	const childrenMarkdown = await processChildrenToMarkdown(
-		block,
-		context,
-		0, // Don't pass indentLevel to callout children, '> ' prefix is sufficient
-		errorContext
-	);
-	
-	if (childrenMarkdown) {
-		// Indent children content with '> ' for callout
-		const indentedChildren = childrenMarkdown.split('\n').map(line => `> ${line}`).join('\n');
-		markdown += indentedChildren;
-	}
-	
-	return markdown;
-}
-
-/**
  * Determine if spacing (empty line) should be added between two blocks
  * 
  * Two modes:
@@ -165,7 +126,7 @@ function shouldAddSpacingBetweenBlocks(
 	const listTypes = ['bulleted_list_item', 'numbered_list_item', 'to_do'];
 	const currentIsList = listTypes.includes(currentType);
 	const nextIsList = listTypes.includes(nextType);
-	const headingTypes = ['heading_1', 'heading_2', 'heading_3', 'heading_4'];
+	const headingTypes = ['heading_1', 'heading_2', 'heading_3', 'heading_4', 'toggle'];
 
 	// Keep a divider directly below a heading: a blank line is unnecessary
 	// between an ATX heading and a thematic break.
@@ -177,7 +138,7 @@ function shouldAddSpacingBetweenBlocks(
 	// Exception: Some block types need spacing even within lists (Markdown syntax requirement)
 	if (indentLevel > 0) {
 		// Block types that require spacing after them, even in lists
-		const requiresSpacingAfter = ['callout', 'toggle', 'quote', 'table'];
+		const requiresSpacingAfter = ['callout', 'quote', 'table'];
 		
 		if (requiresSpacingAfter.includes(currentType)) {
 			return true;
@@ -196,7 +157,7 @@ function shouldAddSpacingBetweenBlocks(
 		// === Single Line Breaks Mode: Only add spacing when required ===
 		
 		// Block types that require spacing AFTER them
-		const requiresSpacingAfter = ['callout', 'toggle', 'quote'];
+		const requiresSpacingAfter = ['callout', 'quote'];
 		
 		// 1. blockquote/callout/toggle/quote: require spacing after
 		if (requiresSpacingAfter.includes(currentType)) {
@@ -876,8 +837,8 @@ export async function convertSyncedBlock(
 	}
 }
 /**
- * Convert a Notion toggle block to Obsidian foldable callout
- * Uses + for expanded state (foldable) and - for collapsed state (expandable)
+ * Convert a Notion toggle block to a plain level-one heading.
+ * Its child blocks remain ordinary Markdown content directly below the heading.
  */
 export async function convertToggle(
 	block: BlockObjectResponse,
@@ -885,13 +846,17 @@ export async function convertToggle(
 ): Promise<string> {
 	if (block.type !== 'toggle') return '';
 	
-	const toggleData = block.toggle;
+	const headingText = block.toggle.rich_text.map(item => item.plain_text).join('');
+	const indent = '    '.repeat(context.indentLevel || 0);
+	const heading = indent + '# ' + headingText;
+	const childrenMarkdown = await processChildrenToMarkdown(
+		block,
+		context,
+		undefined,
+		'toggle block'
+	);
 	
-	// Get toggle text
-	const text = convertRichText(toggleData.rich_text, context);
-	
-	// Convert to foldable callout using shared helper
-	return await convertToFoldableCallout(text, block, context, 'toggle block');
+	return childrenMarkdown ? heading + '\n' + childrenMarkdown : heading;
 }
 
 /**
