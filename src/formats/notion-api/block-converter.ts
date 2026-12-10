@@ -1317,8 +1317,9 @@ export function convertRichText(richTextArray: RichTextItemResponse[], context?:
 		// spaces at the start or end of an annotated rich-text fragment; wrapping
 		// those spaces makes Markdown emphasis render inconsistently.
 		const leadingWhitespace = text.match(/^\s*/)?.[0] ?? '';
-		const trailingWhitespace = text.match(/\s*$/)?.[0] ?? '';
-		let formattedText = text.slice(leadingWhitespace.length, text.length - trailingWhitespace.length);
+		const afterLeadingWhitespace = text.slice(leadingWhitespace.length);
+		const trailingWhitespace = afterLeadingWhitespace.match(/\s*$/)?.[0] ?? '';
+		let formattedText = afterLeadingWhitespace.slice(0, afterLeadingWhitespace.length - trailingWhitespace.length);
 
 		// Apply annotations (inline styles) to the text only, not its boundary spaces.
 		if (rt.annotations && type !== 'equation' && formattedText.length > 0) {
