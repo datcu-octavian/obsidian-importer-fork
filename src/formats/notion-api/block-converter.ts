@@ -1313,40 +1313,32 @@ export function convertRichText(richTextArray: RichTextItemResponse[], context?:
 			text = `$${(rt.equation?.expression || '').trim()}$`;
 		}
 		
-		// Apply annotations (inline styles)
-		if (rt.annotations && type !== 'equation') {
-			// Bold
-			if (rt.annotations.bold) {
-				text = `**${text}**`;
-			}
-			// Italic
-			if (rt.annotations.italic) {
-				text = `*${text}*`;
-			}
-			// Code
-			if (rt.annotations.code) {
-				text = `\`${text}\``;
-			}
-			// Strikethrough
-			if (rt.annotations.strikethrough) {
-				text = `~~${text}~~`;
-			}
-			// Underline - Obsidian doesn't support underline in standard markdown, use <u> tag
-			if (rt.annotations.underline) {
-				text = `<u>${text}</u>`;
-			}
-			// Highlight - use Obsidian highlight syntax
+		// Keep boundary whitespace outside Markdown delimiters. Notion can include
+		// spaces at the start or end of an annotated rich-text fragment; wrapping
+		// those spaces makes Markdown emphasis render inconsistently.
+		const whitespace = text.match(/^(\\s*)([\\s\\S]*?)(\\s*)$/);
+		const leadingWhitespace = whitespace?.[1] ?? '';
+		const trailingWhitespace = whitespace?.[3] ?? '';
+		let formattedText = whitespace?.[2] ?? text;
+
+		// Apply annotations (inline styles) to the text only, not its boundary spaces.
+		if (rt.annotations && type !== 'equation' && formattedText.length > 0) {
+			if (rt.annotations.bold) formattedText = `**${formattedText}**`;
+			if (rt.annotations.italic) formattedText = `*${formattedText}*`;
+			if (rt.annotations.code) formattedText = `\\`${formattedText}\\``;
+			if (rt.annotations.strikethrough) formattedText = `~~${formattedText}~~`;
+			if (rt.annotations.underline) formattedText = `<u>${formattedText}</u>`;
 			if (rt.annotations.color && rt.annotations.color.includes('background')) {
-				text = `==${text}==`;
+				formattedText = `==${formattedText}==`;
 			}
 		}
-		
-		// Handle links (external href)
-		if (rt.href && type !== 'mention') {
-			text = `[${text}](${rt.href})`;
+
+		// Handle links (external href), keeping boundary whitespace outside the link.
+		if (rt.href && type !== 'mention' && formattedText.length > 0) {
+			formattedText = `[${formattedText}](${rt.href})`;
 		}
-		
-		return text;
+
+		return leadingWhitespace + formattedText + trailingWhitespace;
 	}).join('');
 }
 
