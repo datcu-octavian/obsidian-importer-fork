@@ -213,7 +213,7 @@ test('converts Notion toggles to plain H1 headings and keeps their children inli
 		markdown,
 		'# Parent toggle\\nContent inside toggle\\n\\n# Nested toggle\\nNested content',
 	);
-	assert.doesNotMatch(markdown, /> \\[!note\\]/, 'toggles should not be imported as callouts');
+	assert.ok(!markdown.includes('> [!note]'), 'toggles should not be imported as callouts');
 
 	const tight = await convertBlocksToMarkdown(
 		page.blocks[page.pageId].results as never,
