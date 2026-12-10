@@ -123,6 +123,36 @@ test('ends a toggle heading\'s list before the block that follows its section', 
 });
 
 
+test('keeps dividers directly below headings without a blank line', async () => {
+	const fixture = pages[0];
+	const page = JSON.parse(nodeFs.readFileSync(fixture.path, 'utf8')) as PageFixture;
+	const blocks = [
+		{
+			object: 'block',
+			id: 'heading',
+			type: 'heading_1',
+			has_children: false,
+			heading_1: { rich_text: [{ type: 'text', plain_text: 'Comments & Connections:', text: { content: 'Comments & Connections:' } }] },
+		},
+		{
+			object: 'block',
+			id: 'divider',
+			type: 'divider',
+			has_children: false,
+			divider: {},
+		},
+	];
+
+	assert.equal(
+		await convertBlocksToMarkdown(blocks as never, context(page)),
+		'# Comments & Connections:\\n---',
+	);
+	assert.equal(
+		await convertBlocksToMarkdown(blocks as never, context(page, { singleLineBreaks: true })),
+		'# Comments & Connections:\\n---',
+	);
+});
+
 test('keeps boundary whitespace outside rich-text formatting', () => {
 	const richText = (plain_text: string, annotations: Record<string, unknown>) => ({
 		type: 'text',
